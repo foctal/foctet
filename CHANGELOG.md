@@ -1,5 +1,23 @@
 # Changelog
 
+## Unreleased
+
+- Update the native adapters to Quion 0.3.1, muxtls 0.5, webtrans 0.7 and
+  websock 0.7. Applications passing backend connections, streams or
+  configuration into Foctet must use matching crate versions. Quion can adopt
+  the bound UDP socket used for discovery. WebSocket mux stream resets now
+  surface as I/O errors. Foctet frame and handshake encodings are unchanged.
+
+- Add opt-in direct connectivity, relayed streams and asynchronous device
+  delivery through the `p2p`, `relay` and `sync` features. Direct connectivity
+  includes signed DNS-SD offers, UDP ICE and finite IPv4 router leases.
+- Add self-hosted signaling, relay and mailbox services. Offline delivery uses
+  signed device directories, multi-recipient encrypted archives and durable
+  receipts. Existing frame and archive formats keep their wire versions.
+- Schedule Workers Durable Object replay cleanup at the protected message's
+  absolute expiry. Keep SQLite in-memory stores alive between requests and
+  support Windows file paths in the sync gateway examples.
+
 ## [0.7.0]
 
 ### Security and compatibility

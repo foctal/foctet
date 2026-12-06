@@ -28,6 +28,9 @@ The wire format and APIs may change during `0.x`. See
 | `foctet-wasm` | WebAssembly / TypeScript body and session APIs |
 | `foctet-storage` | Native SQL and remote Turso adapters (Rust 1.94) |
 | `foctet-storage-wire` | Driver-free signed TEXT records and SQL plans (Rust 1.88) |
+| [foctet-p2p](foctet-p2p) | Authenticated direct TCP and QUIC, LAN discovery, UDP ICE and router leases |
+| [foctet-relay](foctet-relay) | Real-time E2EE relay and self-hosted mTLS service |
+| [foctet-sync](foctet-sync) | Encrypted offline fan-out, durable receipts and configurable retention |
 | `foctet` | Facade re-exporting the component crates |
 
 ## Quick Start
@@ -71,6 +74,8 @@ After a restart or failed connection, establish a fresh session; live session
 state must not be restored.
 
 ## Guides
+
+See [connectivity and asynchronous delivery](docs/ecosystem.md) for service trust boundaries, retention and wire formats.
 
 - [Blind storage with signed records](docs/zero-knowledge-workers-storage.md) and [threshold archive recovery](docs/storage-integration.md#threshold-recovery)
 - [Choosing an integration](docs/recommended-deployments.md)
