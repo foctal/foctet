@@ -1,0 +1,3 @@
+[advisories]
+# See deny.toml for the Workers SDK exception and its review date.
+ignore = ["RUSTSEC-2026-0543"]
