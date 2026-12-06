@@ -22,7 +22,8 @@
     "typescript": "5.9.3"
   },
   "overrides": {
-    "undici": "7.30.1"
+    "undici": "7.30.1",
+    "ws": "8.23.1"
   },
   "description": "Signed TEXT storage adapters for Worker libSQL and Hyperdrive connections",
   "license": "Apache-2.0",
