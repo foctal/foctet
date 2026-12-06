@@ -6,6 +6,10 @@ on:
   pull_request:
     branches: ["main"]
 
+concurrency:
+  group: rust-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
@@ -44,17 +48,35 @@ jobs:
       - name: Check transport features independently
         if: runner.os == 'Linux'
         run: |
-          for feature in transport-muxtls transport-websock transport-websock-mux transport-quinn transport-quion transport-webtrans transport-webtrans-quion; do
+          for feature in p2p-lan p2p-ice p2p-port-mapping transport-muxtls transport-websock transport-websock-mux transport-quinn transport-quion transport-webtrans transport-webtrans-quion; do
             cargo check -p foctet --no-default-features --features "$feature" --locked
           done
+      - name: Check ecosystem feature isolation
+        if: runner.os == 'Linux'
+        run: |
+          for feature in udp udp-quic udp-quion signaling-server; do
+            cargo check -p foctet-p2p --features "$feature" --locked
+          done
+          for feature in enrollment journal sql network server worker-storage; do
+            cargo check -p foctet-sync --features "$feature" --locked
+          done
+          cargo check -p foctet-relay --features server --locked
       - name: Check archive WASM targets
         if: runner.os == 'Linux'
         run: |
           rustup target add wasm32-unknown-unknown
+          cargo check -p foctet-sync --features worker-storage --locked --target wasm32-unknown-unknown
           cargo check -p foctet-archive --all-targets --all-features --locked --target wasm32-unknown-unknown
           cargo clippy -p foctet-storage-wire -p foctet-http -p foctet-transport --features workers,transport-websock --locked --target wasm32-unknown-unknown -- -D warnings
       - name: Test
         run: cargo test --workspace --all-features --locked
+
+      - name: Check ICE against aioice
+        if: runner.os == 'Linux'
+        run: |
+          python3 -m venv "$RUNNER_TEMP/foctet-ice"
+          "$RUNNER_TEMP/foctet-ice/bin/python" -m pip install aioice==0.10.2
+          FOCTET_ICE_PYTHON="$RUNNER_TEMP/foctet-ice/bin/python" cargo test -p foctet-p2p --all-features --locked --lib aioice_interoperability -- --ignored
 
   storage:
     name: Disposable database integration
@@ -107,4 +129,6 @@ jobs:
           npm run test:databases
           cargo fmt --manifest-path ../../foctet-storage-wire/examples/workers/Cargo.toml -- --check
           cargo clippy --manifest-path ../../foctet-storage-wire/examples/workers/Cargo.toml --all-features --target wasm32-unknown-unknown --locked -- -D warnings
+          cargo fmt --manifest-path ../../foctet-sync/examples/worker/Cargo.toml -- --check
+          cargo clippy --manifest-path ../../foctet-sync/examples/worker/Cargo.toml --target wasm32-unknown-unknown --locked -- -D warnings
           npm run test:workers-rs

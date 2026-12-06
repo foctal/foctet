@@ -9,6 +9,8 @@ license.workspace = true
 cargo-fuzz = true
 
 [dependencies]
+foctet-sync = { path = "../foctet-sync" }
+foctet-p2p = { path = "../foctet-p2p" }
 foctet-storage-wire = { path = "../foctet-storage-wire" }
 libfuzzer-sys = "0.4"
 foctet-core = { path = "../foctet-core" }
@@ -96,6 +98,13 @@ bench = false
 [[bin]]
 name = "storage_formats"
 path = "fuzz_targets/storage_formats.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "ecosystem_wire"
+path = "fuzz_targets/ecosystem_wire.rs"
 test = false
 doc = false
 bench = false
