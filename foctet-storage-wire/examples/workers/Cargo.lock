@@ -264,9 +264,9 @@ dependencies = [
 
 [[package]]
 name = "curve25519-dalek"
-version = "5.0.0"
+version = "5.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b5eed333089e2e1c1ac8c6c0398e5e2497b4c9926ca6d0365ed1e099afa5bc23"
+checksum = "94c1aa5a9b7626ed65ac0cf5ea9d4f1547af89017fbac20bd4de40022fff516f"
 dependencies = [
  "cfg-if",
  "cpufeatures 0.3.1",
@@ -391,6 +391,7 @@ version = "0.7.0"
 dependencies = [
  "bytes",
  "chacha20poly1305",
+ "curve25519-dalek",
  "ed25519-dalek",
  "futures-core",
  "futures-io",
@@ -921,9 +922,9 @@ dependencies = [
 
 [[package]]
 name = "pin-project-lite"
-version = "0.2.17"
+version = "0.2.19"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a89322df9ebe1c1578d689c92318e070967d1042b512afbe49518723f4e6d5cd"
+checksum = "f120c8d5021b34abd2f2ffd7ee96687cbcd6c54a3e68d86b6169f4a5cd480ffe"
 
 [[package]]
 name = "poly1305"
@@ -1684,9 +1685,9 @@ dependencies = [
 
 [[package]]
 name = "websock"
-version = "0.6.1"
+version = "0.7.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d5c181d4d0a9587d9fa44db7832abdfc1c23f1648d1e91291c3edbfd0dcb6066"
+checksum = "a6d6862e7b557d4815ca9a18700d403d2fdd0021d19e65a87f79857df69cccd8"
 dependencies = [
  "websock-proto",
  "websock-tungstenite",
@@ -1695,21 +1696,19 @@ dependencies = [
 
 [[package]]
 name = "websock-proto"
-version = "0.6.1"
+version = "0.7.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "cbacce99a0770f7a277af7d0758b848025964c747dcc29a7a1f2b95b8c8feef2"
+checksum = "300875db824c39af53fd63b8d3afe6a30db99a852d251856024a8e144418b94d"
 dependencies = [
  "bytes",
- "futures-core",
- "futures-sink",
  "thiserror",
 ]
 
 [[package]]
 name = "websock-tungstenite"
-version = "0.6.1"
+version = "0.7.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c10cfc2a5c758b224dc71db341fdc8083ddf215f86a740fd7a071f3805e49916"
+checksum = "ef3141a0ac0a14e96066c1f3b8459fd4c70ba43b1e93c29abc255fd8ee48e86d"
 dependencies = [
  "futures-core",
  "futures-sink",
@@ -1721,14 +1720,15 @@ dependencies = [
  "tokio-rustls",
  "tokio-tungstenite",
  "tokio-util",
+ "webpki-roots 1.0.11",
  "websock-proto",
 ]
 
 [[package]]
 name = "websock-wasm"
-version = "0.6.1"
+version = "0.7.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3816b4dc65bc380b9d4e5c18e706f1158a4d9b5fd947052df237ba424d52bd61"
+checksum = "1fba9f6e2915ad7fbab5deabafbe693ff78703c49c2f100a3b156c2d713e48ec"
 dependencies = [
  "futures-channel",
  "futures-core",
