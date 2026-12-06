@@ -1,0 +1,36 @@
+[package]
+name = "foctet-relay"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Bounded real-time forwarding for end-to-end Foctet sessions"
+readme = "README.md"
+
+[dependencies]
+foctet-core.workspace = true
+thiserror.workspace = true
+foctet-transport = { path = "../foctet-transport", version = "0.7.0", features = ["runtime-tokio"] }
+tokio = { version = "1.54.1", features = ["io-util", "net", "time", "sync", "macros", "rt"] }
+tokio-rustls = { version = "0.26", default-features = false, features = ["ring"], optional = true }
+hex = { version = "0.4", optional = true }
+sha2 = { workspace = true, optional = true }
+
+[features]
+default = []
+server = ["dep:tokio-rustls", "dep:hex", "dep:sha2", "foctet-transport/server-signals", "tokio/rt-multi-thread"]
+
+[[bin]]
+name = "foctet-relayd"
+path = "src/bin/relayd.rs"
+required-features = ["server"]
+
+[dev-dependencies]
+rcgen = "0.14"
+tempfile = "3"
+
+[[bench]]
+name = "relay_workload"
+harness = false
