@@ -10,6 +10,10 @@ use x25519_dalek::{PublicKey, StaticSecret};
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    #[allow(
+        deprecated,
+        reason = "Select the explicitly enabled ring TLS provider."
+    )]
     let _ = rustls::crypto::ring::default_provider().install_default();
     let base = std::env::var("VAULT_URL").unwrap_or_else(|_| "http://127.0.0.1:8787".into());
     let client = Client::new();

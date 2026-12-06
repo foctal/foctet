@@ -312,8 +312,13 @@ impl<T> FoctetFramed<T> {
 
     /// Sets inbound ciphertext size limit.
     pub fn with_max_ciphertext_len(mut self, max_len: usize) -> Self {
-        self.limits.max_ciphertext_len = max_len;
+        self.set_max_ciphertext_len(max_len);
         self
+    }
+
+    /// Bounds the size of subsequent incoming frames on an established channel.
+    pub fn set_max_ciphertext_len(&mut self, max_len: usize) {
+        self.limits.max_ciphertext_len = max_len;
     }
 
     /// Sets number of retained previous keys.

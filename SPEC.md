@@ -851,3 +851,11 @@ writer public key separately. Portable SQL revisions are positive signed BIGINTs
 A database row version alone is not an authenticated freshness checkpoint. The
 format contains neither plaintext keys nor a self-authorizing writer pin. There
 is no automatic fallback to unsigned v0.5 storage envelopes.
+
+
+## Optional connectivity and delivery protocols
+
+The direct offer exchange, transient relay circuit handshake and encrypted sync
+records have independent version and trust boundaries. Their wire sequences,
+scope bindings, delivery rules and compatibility constraints are specified in
+[connectivity and asynchronous delivery](docs/ecosystem.md#on-wire-sequence).

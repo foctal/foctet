@@ -1,0 +1,87 @@
+[package]
+name = "foctet-sync"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Authenticated asynchronous delivery of Foctet encrypted records"
+readme = "README.md"
+
+[dependencies]
+percent-encoding = { version = "2", optional = true }
+foctet-core.workspace = true
+thiserror.workspace = true
+foctet-archive.workspace = true
+blake3.workspace = true
+getrandom = { workspace = true, optional = true }
+x25519-dalek.workspace = true
+serde = { version = "1", features = ["derive"] }
+postcard = { version = "1", default-features = false, features = ["alloc"] }
+foctet-storage-wire = { path = "../foctet-storage-wire", version = "0.8.0", optional = true }
+base64 = { version = "0.22", optional = true }
+hex = { version = "0.4", optional = true }
+sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio"], optional = true }
+zeroize.workspace = true
+
+[features]
+default = []
+enrollment = ["dep:hex"]
+gateway = []
+sql = ["dep:percent-encoding","sqlx/any","sqlx/sqlite-bundled","sqlx/postgres","sqlx/mysql","sqlx/tls-rustls-ring","gateway", "dep:sqlx", "dep:hex", "dep:base64"]
+worker-storage = ["gateway", "dep:foctet-storage-wire", "foctet-storage-wire/workers", "dep:hex", "dep:base64"]
+journal = ["dep:sqlx","sqlx/sqlite-bundled"]
+network = ["dep:getrandom","dep:foctet-transport","dep:tokio"]
+server = ["network","sql","foctet-transport/server-signals","tokio/rt-multi-thread"]
+
+[dev-dependencies]
+foctet = { path = "../foctet" }
+foctet-p2p = { path = "../foctet-p2p" }
+foctet-relay = { path = "../foctet-relay" }
+tokio = { version = "1.54.1", features = ["macros", "rt-multi-thread"] }
+tempfile = "3"
+
+[dependencies.foctet-transport]
+version = "0.8.0"
+path = "../foctet-transport"
+optional = true
+features = ["runtime-tokio"]
+
+[dependencies.tokio]
+version = "1.54.1"
+optional = true
+features = ["io-util","net","rt","time","macros"]
+
+[[bin]]
+name = "foctet-syncd"
+path = "src/bin/syncd.rs"
+required-features = ["server"]
+
+[dev-dependencies.serde_json]
+version = "1"
+
+[[bench]]
+name = "sync_workload"
+harness = false
+required-features = ["sql"]
+
+[[example]]
+name = "offline"
+required-features = ["journal","sql"]
+
+[[example]]
+name = "path_recovery"
+required-features = ["journal", "gateway", "network"]
+
+[[example]]
+name = "issue_directory"
+required-features = ["enrollment"]
+
+[[example]]
+name = "custom_backend"
+required-features = ["gateway"]
+
+[[example]]
+name = "retention"
+required-features = ["journal", "sql"]

@@ -109,6 +109,9 @@ pub async fn check_and_insert_in_durable_object(
     let mut now = [0u8; 8];
     now.copy_from_slice(&payload[crate::MESSAGE_ID_LEN + 8..]);
     let now_secs = u64::from_be_bytes(now);
+    let Some(alarm) = replay_alarm(expires_at_secs) else {
+        return worker::Response::error("Bad Request", 400);
+    };
     if expires_at_secs <= now_secs {
         return worker::Response::error("Bad Request", 400);
     }
@@ -124,11 +127,19 @@ pub async fn check_and_insert_in_durable_object(
             return worker::Response::empty().map(|response| response.with_status(409));
         }
     }
+    storage.set_alarm(alarm).await?;
     storage.put(key, expires_at_secs.to_string()).await?;
-    storage
-        .set_alarm(expires_at_secs.saturating_mul(1_000).min(i64::MAX as u64) as i64)
-        .await?;
     worker::Response::empty().map(|response| response.with_status(201))
+}
+
+// Numeric Worker alarm arguments are delays. A JavaScript Date is an absolute deadline.
+fn replay_alarm(unix_seconds: u64) -> Option<worker::ScheduledTime> {
+    let millis = unix_seconds.checked_mul(1000)?;
+    if millis > 8_640_000_000_000_000 {
+        return None;
+    }
+    let date = worker::js_sys::Date::new(&worker::js_sys::Number::from(millis as f64));
+    Some(worker::ScheduledTime::new(date))
 }
 
 /// Removes the one replay entry held by a per-message Durable Object.
@@ -143,9 +154,9 @@ pub async fn expire_durable_object_replay_entry(
             .parse::<u64>()
             .map_err(|_| worker::Error::RustError("invalid Durable Object replay expiry".into()))?;
         if expiry > worker::Date::now().as_millis() / 1_000 {
-            storage
-                .set_alarm(expiry.saturating_mul(1_000).min(i64::MAX as u64) as i64)
-                .await?;
+            let alarm = replay_alarm(expiry)
+                .ok_or_else(|| worker::Error::RustError("unrepresentable replay expiry".into()))?;
+            storage.set_alarm(alarm).await?;
             return worker::Response::empty();
         }
     }

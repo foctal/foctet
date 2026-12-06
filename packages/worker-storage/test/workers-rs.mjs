@@ -45,6 +45,10 @@ try {
     }
     assert.ok(ready,'database readiness');
   }
+  run('worker-build',['--dev'],{cwd:resolve(root,'foctet-sync/examples/worker')});
+  execFileSync('cargo',['test','-p','foctet-sync','--all-features','--locked','--test','delivery','worker_real_backends','--','--ignored'],{
+    cwd:root,env:{...process.env,FOCTET_TEST_TURSO_URL:`http://127.0.0.1:${libsql.port}`},stdio:'inherit'
+  });
   const modulesRoot=resolve(project,'build');
   const options={modulesRoot,modules:[
     {type:'ESModule',path:resolve(modulesRoot,'index.js'),contents:await readFile(resolve(modulesRoot,'index.js'),'utf8')},

@@ -16,6 +16,7 @@ node_modules/
 /foctet-http/examples/workers-echo/build/
 /foctet-http/examples/workers-kv-vault/build/
 /foctet-storage-wire/examples/workers/build/
+/foctet-sync/examples/worker/build/
 
 # Local Cloudflare emulator state
 .wrangler/

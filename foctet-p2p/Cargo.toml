@@ -1,0 +1,82 @@
+[package]
+name = "foctet-p2p"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Direct peer connectivity for authenticated Foctet streams"
+readme = "README.md"
+
+[dependencies]
+foctet-core.workspace = true
+thiserror.workspace = true
+foctet-transport = { path = "../foctet-transport", version = "0.8.0", features = ["runtime-tokio"] }
+tokio = { version = "1.54.1", features = ["io-util", "net", "time", "sync", "macros", "rt"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+getrandom.workspace = true
+
+mdns-sd = { version = "0.22.1", optional = true, default-features = false, features = ["async"] }
+if-addrs = { version = "0.15", optional = true }
+base64 = { version = "0.22", optional = true }
+rice-proto = { version = "0.4.3", optional = true, default-features = false, features = ["std"] }
+rice-stun-types = { version = "0.4.3", optional = true }
+stun-proto = { version = "2.0.5", optional = true }
+crab_nat = { version = "0.8.1", optional = true }
+igd-next = { version = "0.18", optional = true, default-features = false, features = ["aio_tokio"] }
+
+[features]
+default = []
+lan = ["dep:mdns-sd", "dep:if-addrs", "dep:base64", "dep:hex"]
+ice = ["udp-quic", "dep:rice-proto", "dep:rice-stun-types", "dep:stun-proto"]
+port-mapping = ["dep:crab_nat", "dep:igd-next"]
+udp = ["dep:stun-types"]
+udp-quic = ["udp", "dep:quinn"]
+udp-quion = ["udp", "dep:quion", "foctet-transport/transport-quion"]
+signaling-server = ["foctet-transport/server-signals", "tokio/rt-multi-thread", "dep:hex", "dep:zeroize"]
+
+[dependencies.hex]
+version = "0.4"
+optional = true
+
+[dependencies.zeroize]
+workspace = true
+optional = true
+
+[[bin]]
+name = "foctet-signald"
+path = "src/bin/signald.rs"
+required-features = ["signaling-server"]
+
+[dependencies.quinn]
+version = "0.11.11"
+default-features = false
+features = ["runtime-tokio","rustls-ring"]
+optional = true
+
+[dependencies.stun-types]
+version = "2.0.5"
+optional = true
+
+[dev-dependencies]
+quion = { version = "0.3.1", default-features = false, features = ["rustls-ring"] }
+tokio = { version = "1.54.1", features = ["process"] }
+rcgen = "0.14"
+rustls = { version = "0.23.46", default-features = false, features = ["ring","std"] }
+tempfile = "3"
+
+[[bench]]
+name = "p2p_workload"
+harness = false
+
+[dependencies.quion]
+version = "0.3.1"
+default-features = false
+features = ["runtime-tokio","datagram"]
+optional = true
+
+[[example]]
+name = "field-ice"
+required-features = ["ice", "port-mapping", "signaling-server"]

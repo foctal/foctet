@@ -91,3 +91,19 @@ pub use shape::SecureChannel;
 pub use tokio::{DEFAULT_HANDSHAKE_TIMEOUT, TokioTransportBuilder, TokioTransportChannel};
 #[cfg(all(target_arch = "wasm32", feature = "transport-webtrans-browser"))]
 pub use webtrans_browser::{BrowserWebTransportDatagrams, BrowserWebTransportError};
+
+/// Waits for an interrupt or, on Unix, a service-manager termination request.
+#[cfg(feature = "server-signals")]
+pub async fn shutdown_signal() -> std::io::Result<()> {
+    #[cfg(unix)]
+    {
+        use ::tokio::signal::unix::{SignalKind, signal};
+        let mut terminate = signal(SignalKind::terminate())?;
+        ::tokio::select! {
+            result = ::tokio::signal::ctrl_c() => result,
+            _ = terminate.recv() => Ok(()),
+        }
+    }
+    #[cfg(not(unix))]
+    ::tokio::signal::ctrl_c().await
+}

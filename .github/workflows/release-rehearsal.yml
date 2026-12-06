@@ -6,7 +6,7 @@ on:
       baseline:
         description: "Previously released tag used for SemVer comparison"
         required: true
-        default: "v0.6.0"
+        default: "v0.7.0"
 
 permissions:
   contents: read
@@ -24,6 +24,9 @@ jobs:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
           fetch-depth: 0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '24'
       - name: Install stable Rust and WASM target
         run: |
           rustup toolchain install stable --profile minimal
@@ -32,10 +35,16 @@ jobs:
         run: |
           cargo install cargo-semver-checks --version 0.51.0 --locked
           cargo install wasm-pack --version 0.14.0 --locked
-      - name: Verify baseline exists
-        run: git rev-parse --verify --end-of-options "${BASELINE_REV}^{commit}"
-      - name: Check Rust SemVer compatibility
-        run: cargo semver-checks check-release --workspace --baseline-rev "$BASELINE_REV"
+      - name: Check APIs present in the previous release
+        run: |
+          revision=$(git rev-parse --verify --end-of-options "${BASELINE_REV}^{commit}")
+          baseline="$RUNNER_TEMP/foctet-baseline"
+          mkdir "$baseline"
+          git archive "$revision" | tar -x -C "$baseline"
+          cargo metadata --no-deps --format-version 1 --manifest-path "$baseline/Cargo.toml" > "$RUNNER_TEMP/baseline.json"
+          jq -er '.packages[] | select(.publish != []) | "--package", .name' "$RUNNER_TEMP/baseline.json" > "$RUNNER_TEMP/baseline-packages"
+          mapfile -t packages < "$RUNNER_TEMP/baseline-packages"
+          cargo semver-checks check-release --baseline-root "$baseline" "${packages[@]}"
       - name: Verify Rust release packages
         run: cargo package --workspace --exclude foctet-fuzz --locked
       - name: Test minimal runtime feature configurations
@@ -52,6 +61,9 @@ jobs:
       - name: Build and smoke-test Node, browser, and bundler packages
         working-directory: foctet-wasm
         run: npm run test:package
+      - name: Check Worker replay and expiration
+        working-directory: foctet-http/examples/workers-echo
+        run: npm ci && npm test
       - name: Run independent vectors
         working-directory: interop
         run: npm ci && npm test

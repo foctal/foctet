@@ -5,6 +5,9 @@ members = [
   "foctet-core",
   "foctet-http",
   "foctet-archive",
+  "foctet-relay",
+  "foctet-p2p",
+  "foctet-sync",
   "foctet-transport",
   "foctet-wasm",
   "foctet-storage",
@@ -13,7 +16,7 @@ members = [
 ]
 
 [workspace.package]
-version = "0.7.0"
+version = "0.8.0"
 edition = "2024"
 rust-version = "1.88"
 authors = ["shellrow <shellrow@foctal.com>"]
@@ -34,6 +37,6 @@ subtle = "2.6"
 thiserror = "2.0"
 x25519-dalek = { version = "3", features = ["static_secrets", "getrandom", "zeroize"] }
 zeroize = "1.8"
-foctet-core = { path = "foctet-core", version = "0.7.0" }
-foctet-http = { path = "foctet-http", version = "0.7.0" }
-foctet-archive = { path = "foctet-archive", version = "0.7.0" }
+foctet-core = { path = "foctet-core", version = "0.8.0" }
+foctet-http = { path = "foctet-http", version = "0.8.0" }
+foctet-archive = { path = "foctet-archive", version = "0.8.0" }

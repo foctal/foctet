@@ -510,23 +510,14 @@ mod websock_mux_byte_stream {
             .with_single_cert(cert_chain, key)
             .expect("server tls");
 
-        // Reserve a free TCP port (bind-and-release, same as the UDP probe).
-        let addr = {
-            let sock = std::net::TcpListener::bind(SocketAddr::V4(SocketAddrV4::new(
-                Ipv4Addr::LOCALHOST,
-                0,
-            )))
-            .expect("probe socket");
-            sock.local_addr().expect("probe addr")
-        };
-
         let server = websock_tungstenite_mux::ServerBuilder::new()
-            .with_addr(addr)
+            .with_addr(SocketAddr::V4(SocketAddrV4::new(Ipv4Addr::LOCALHOST, 0)))
             .with_default_alpn()
             .with_tls_config(server_tls)
             .build()
             .await
             .expect("server");
+        let addr = server.local_addr().expect("bound address");
         let server_task = tokio::spawn(async move {
             let session = server.accept().await.expect("server session");
             (server, session)
@@ -574,6 +565,23 @@ mod websock_mux_byte_stream {
         })
         .await
         .expect("both channel writers close by deadline");
+
+        tokio::time::timeout(std::time::Duration::from_secs(5), async {
+            let (opened, accepted) = tokio::join!(client_session.open_bi(), server_session.accept_bi());
+            let (client_send, _client_recv) = opened.expect("open reset stream");
+            let (server_send, server_recv) = accepted.expect("accept reset stream");
+            client_send.reset(7).await.expect("reset stream");
+            let result = foctet_transport::TokioTransportBuilder::new()
+                .establish_responder_with_auth(
+                    foctet_transport::SplitIo::from_split(server_recv, server_send),
+                    RekeyThresholds::default(),
+                    super::authenticated_pair().1,
+                )
+                .await;
+            assert!(matches!(result, Err(foctet_core::CoreError::Io(error)) if error.kind() == std::io::ErrorKind::ConnectionReset));
+        })
+        .await
+        .expect("peer reset must wake the Foctet reader");
     }
 }
 

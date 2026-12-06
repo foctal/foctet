@@ -10,7 +10,11 @@ all-features = true
 version = 2
 # Reject yanked crate versions.
 yanked = "deny"
-ignore = []
+ignore = [
+    # The Workers SDK requires chrono. Revisit when the SDK drops this dependency.
+    # Owner: shellrow. Review-by: 2027-03-05.
+    "RUSTSEC-2026-0543",
+]
 
 [licenses]
 version = 2

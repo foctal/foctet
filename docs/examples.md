@@ -14,6 +14,13 @@ Examples use fixed test keys; replace them with application-managed identities.
 | Archive/file encryption and split archive roundtrip | `foctet/examples/file_archive_roundtrip.rs` | Shows single-file and split archive creation plus restore |
 | Deterministic interoperability fixtures | `foctet/examples/gen_vectors.rs` | Regenerates the repository test vectors |
 
+## Direct connectivity field test
+
+Run two ICE endpoints and the pinned signaling service using the
+[field test configuration and instructions](../foctet-p2p/README.md#run-the-two-device-ice-field-test).
+The example reports the nominated peer address and confirms a bidirectional
+encrypted transfer. An explicit gateway enables finite router leases.
+
 ## Transport E2EE Examples
 
 ### Authenticated native handshake
