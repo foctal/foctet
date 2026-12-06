@@ -132,10 +132,25 @@ impl SqlStore {
         if max_bytes == 0 || max_bytes > i32::MAX as usize {
             return Err(StorageError::Invalid("record budget"));
         }
-        let pool = sqlx::any::AnyPoolOptions::new()
-            .max_connections(if url.contains(":memory:") { 1 } else { 8 })
-            .connect(url)
-            .await?;
+        let options: sqlx::any::AnyConnectOptions = url.parse()?;
+        let url = &options.database_url;
+        let memory = matches!(dialect, Dialect::Sqlite)
+            && (url.path() == ":memory:"
+                || url
+                    .query_pairs()
+                    .any(|(key, value)| key == "mode" && value == "memory"));
+        let pool = if memory {
+            // Closing the last idle connection destroys an in-memory database.
+            sqlx::any::AnyPoolOptions::new()
+                .max_connections(1)
+                .idle_timeout(None)
+                .max_lifetime(None)
+                .test_before_acquire(false)
+        } else {
+            sqlx::any::AnyPoolOptions::new().max_connections(8)
+        }
+        .connect_with(options)
+        .await?;
         Ok(Self {
             pool,
             dialect,

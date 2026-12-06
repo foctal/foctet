@@ -104,6 +104,21 @@ async fn sqlite_roundtrip_cas_replay_and_rollback() {
     .await;
 }
 #[tokio::test]
+async fn private_memory_database_is_shared_across_concurrent_operations() {
+    let store = SqlStore::connect(
+        "sqlite:volatile?mode=memory&cache=private",
+        Dialect::Sqlite,
+        1024,
+    )
+    .await
+    .unwrap();
+    store.initialize().await.unwrap();
+    let (first, second) = tokio::join!(store.get([1; 32]), store.get([2; 32]));
+    assert!(first.unwrap().is_none());
+    assert!(second.unwrap().is_none());
+}
+
+#[tokio::test]
 async fn sqlite_restart_preserves_records_and_replay() {
     let directory = tempfile::tempdir().unwrap();
     let path = directory
