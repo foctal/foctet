@@ -69,7 +69,7 @@ try {
     repoDir,
   );
   start(
-    resolve(repoDir, "target/debug/examples/webtrans_datagram_split"),
+    resolve(repoDir, process.env.CARGO_TARGET_DIR ?? "target", "debug/examples/webtrans_datagram_split"),
     [
       "--role",
       "server",

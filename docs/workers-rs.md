@@ -68,8 +68,7 @@ See [portable storage](worker-databases.md) for the security boundary.
 
 ## SDK compatibility and verification
 
-The workspace and standalone regression fixture use SDK 0.8.7 and wasm-bindgen
-0.2.129. HTTP/storage and `foctet-transport/transport-websock` compile together in
+The workspace and standalone regression fixture use workers-rs 0.8.7. HTTP/storage and `foctet-transport/transport-websock` compile together in
 one WASM dependency graph. The fixture runs `worker/http`, whose `HttpRequest`
 and `HttpResponse` use SDK `TryFrom` conversions around Foctet's Worker adapters.
 Avoid leaving converted request bodies unconsumed: SDK stream bridges can otherwise
@@ -77,14 +76,14 @@ defer cleanup beyond the request context. Foctet cancels rejected oversized stre
 while the handler is active.
 
 The default portable and WebSocket transport crates retain Rust 1.88. The optional
-workers-rs 0.8.7 integration requires Rust 1.91. Match the wasm-bindgen CLI to the
-resolved Rust crate version; CI uses CLI 0.2.129.
+workers-rs 0.8.7 integration requires Rust 1.91. Use the wasm-bindgen CLI version recorded for the
+`wasm-bindgen` crate in the lockfile of the project you are building.
 
 ### WebSocket connections
 
-Foctet uses `websock-proto` 0.6.1 for the shared connection interface. Its
+Foctet uses `websock-proto` 0.7.0 for the shared connection interface. Its
 `WebSocketConnection`, `Message`, limits and error types are identical to those
-re-exported by `websock`; existing backend implementations retain type compatibility.
+re-exported by `websock` 0.7. Use the same release series for a custom bridge.
 These types are also available from `foctet_transport::websock`. Native examples use `websock-tungstenite` directly.
 
 A workers-rs application supplies a connection bridge to the trait, or implements

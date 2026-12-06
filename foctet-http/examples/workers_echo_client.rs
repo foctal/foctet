@@ -49,6 +49,10 @@ fn select_server_key() -> ServerKeyChoice {
 
 #[tokio::main]
 async fn main() {
+    #[allow(
+        deprecated,
+        reason = "Select the explicitly enabled ring TLS provider."
+    )]
     let _ = rustls::crypto::ring::default_provider().install_default();
     let workers_url =
         std::env::var("WORKERS_URL").unwrap_or_else(|_| DEFAULT_WORKERS_URL.to_string());

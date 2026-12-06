@@ -122,6 +122,10 @@ impl TursoStore {
             .map_err(|_| StorageError::Invalid("Turso URL"))?;
         let roots =
             rustls::RootCertStore::from_iter(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
+        #[allow(
+            deprecated,
+            reason = "Select the explicitly enabled ring TLS provider."
+        )]
         let tls = rustls::ClientConfig::builder_with_provider(std::sync::Arc::new(
             rustls::crypto::ring::default_provider(),
         ))

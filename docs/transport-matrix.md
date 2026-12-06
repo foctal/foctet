@@ -20,13 +20,13 @@ facade. Native stream adapters use Tokio. No features are enabled by default.
 
 | Feature | Module | Backend | Shapes |
 | --- | --- | --- | --- |
-| `transport-muxtls` | `muxtls` | muxtls 0.4 | Byte stream |
-| `transport-websock` | `websock` | websock-proto 0.6 | Backend-neutral messages (native/browser/Worker bridges) |
-| `transport-websock-mux` | `websock` | websock-tungstenite-mux 0.6 | Native byte stream |
+| `transport-muxtls` | `muxtls` | muxtls 0.5 | Byte stream |
+| `transport-websock` | `websock` | websock-proto 0.7 | Backend-neutral messages (native/browser/Worker bridges) |
+| `transport-websock-mux` | `websock` | websock-tungstenite-mux 0.7 | Native byte stream |
 | `transport-quinn` | `quinn` | Quinn 0.11 | Byte stream, datagram |
-| `transport-quion` | `quion` | Quion 0.2.2 | Byte stream, datagram |
-| `transport-webtrans` | `webtrans` | webtrans 0.6, Quinn backend | Native byte stream, datagram |
-| `transport-webtrans-quion` | `webtrans_quion` | webtrans 0.6, Quion backend | Native byte stream, datagram |
+| `transport-quion` | `quion` | Quion 0.3.1 | Byte stream, datagram |
+| `transport-webtrans` | `webtrans` | webtrans 0.7, Quinn backend | Native byte stream, datagram |
+| `transport-webtrans-quion` | `webtrans_quion` | webtrans 0.7, Quion backend | Native byte stream, datagram |
 | `transport-webtrans-browser` | `webtrans_browser` | Browser WebTransport API | Browser datagram |
 
 The two native WebTransport features are additive: enabling both keeps
