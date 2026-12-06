@@ -1,0 +1,22 @@
+name = "foctet-sync"
+main = "build/index.js"
+compatibility_date = "2026-10-01"
+
+[build]
+command = "worker-build --release"
+
+[triggers]
+crons = ["* * * * *"]
+
+[vars]
+BACKEND = "d1"
+RETENTION = "ttl-only"
+NAMESPACE = "<16-byte-namespace-hex>"
+AUTHORITY = "<32-byte-authority-public-key-hex>"
+SIGNED_ROSTER = "<hex-encoded-FSD1-directory>"
+CERTIFICATE_ACL = '{"<client-certificate-sha256-hex>":"<device-ed25519-public-key-hex>"}'
+
+[[d1_databases]]
+binding = "DB"
+database_name = "foctet-sync"
+database_id = "<provisioned-database-id>"

@@ -17,6 +17,16 @@ pub use foctet_core as core;
 #[cfg(feature = "transport")]
 pub use foctet_transport as transport;
 
+/// Native direct connectivity and authenticated signaling.
+#[cfg(all(feature = "p2p", not(target_arch = "wasm32")))]
+pub use foctet_p2p as p2p;
+/// Real-time relay clients and bounded forwarding.
+#[cfg(all(feature = "relay", not(target_arch = "wasm32")))]
+pub use foctet_relay as relay;
 /// Driver-free signed TEXT records and Worker SQL plans.
 #[cfg(feature = "storage-wire")]
 pub use foctet_storage_wire as storage_wire;
+/// Portable encrypted delivery and offline synchronization.
+#[cfg(feature = "sync")]
+pub use foctet_sync as sync;
+pub mod routing;

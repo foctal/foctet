@@ -1,0 +1,20 @@
+[package]
+name = "foctet-sync-worker"
+version = "0.1.0"
+edition = "2024"
+publish = false
+license = "Apache-2.0"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+foctet-sync = { path = "../..", features = ["worker-storage"] }
+foctet-core = { path = "../../../foctet-core" }
+foctet-storage-wire = { path = "../../../foctet-storage-wire", features = ["workers"] }
+worker = { version = "0.8.7", features = ["d1"] }
+hex = "0.4"
+serde_json = "1"
+futures-util = "0.3"
+
+[workspace]

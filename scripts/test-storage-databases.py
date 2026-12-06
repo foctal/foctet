@@ -74,6 +74,9 @@ for kind, image, port, options, readiness in cases:
             env["FOCTET_TEST_DATABASE_URL"] = f"{scheme}://{user}:{PASSWORD}@127.0.0.1:{hostport}/foctet_test{tls}"
             test = "server_database_conformance"
         run(["cargo", "test", "-p", "foctet-storage", "--all-features", "--locked", "--test", "databases", test, "--", "--ignored"], env=env)
+        if kind != "turso":
+            run(["cargo", "test", "-p", "foctet-sync", "--all-features", "--locked", "--test", "delivery",
+                 "server_database_conformance", "--", "--ignored"], env=env)
     finally:
         if created:
             run(["docker", "rm", "-f", "-v", name])
