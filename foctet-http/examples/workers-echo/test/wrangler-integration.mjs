@@ -73,7 +73,7 @@ const client = (path, env) =>
   });
 
 try {
-  await startWorker();
+  await startWorker("test/replay-alarm.mjs");
 
   // One atomic Durable Object transaction must win a cross-invocation race.
   await client("/foctet", {
