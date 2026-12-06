@@ -91,6 +91,14 @@ async fn main() -> Result<(), Box<dyn Error>> {
     let cfg: Config = serde_json::from_slice(&fs::read(path)?)?;
     let local = identity(&cfg.seed)?;
     let peer = PeerIdentity::new(decode(&cfg.peer)?);
+    if peer.public_key == local.public_key() {
+        return Err(
+            "peer matches the local seed; set peer to the other device's public key".into(),
+        );
+    }
+    if cfg.bind.ip().is_unspecified() {
+        return Err("bind needs a local interface IP address; port 0 is allowed".into());
+    }
     let service = PeerIdentity::new(decode(&cfg.signaling_pin)?);
     let exchange = Exchange {
         namespace: decode(&cfg.namespace)?,
@@ -113,25 +121,34 @@ async fn main() -> Result<(), Box<dyn Error>> {
                     lifetime_seconds: 120,
                 },
             )
-            .await?,
+            .await
+            .map_err(|e| format!("request router port mapping: {e}"))?,
         ),
         None => None,
     };
     let run = async {
-        let mut gathering =
-            Gathering::new(vec![socket], &cfg.stun, exchange, local.clone(), peer).await?;
+        let mut gathering = Gathering::new(vec![socket], &cfg.stun, exchange, local.clone(), peer)
+            .await
+            .map_err(|e| format!("gather local ICE candidates: {e}"))?;
         if let Some(lease) = &lease {
             let grant = lease.current().ok_or("router lease expired")?;
-            gathering.add_mapped(base, grant.external)?;
+            gathering
+                .add_mapped(base, grant.external)
+                .map_err(|e| format!("add router-mapped ICE candidate: {e}"))?;
             eprintln!("mapping={:?} external={}", grant.method, grant.external);
         }
-        let signal = TcpStream::connect(cfg.signaling).await?;
-        let offer = rendezvous(signal, local, service, |_| gathering.offer()).await?;
+        let signal = TcpStream::connect(cfg.signaling)
+            .await
+            .map_err(|e| format!("connect to signaling service: {e}"))?;
+        let offer = rendezvous(signal, local, service, |_| gathering.offer())
+            .await
+            .map_err(|e| format!("exchange offers through signaling service: {e}"))?;
         let mut direct = gathering
             .connect(&offer, tls, move |addr| {
                 cfg.allowed_peer_ips.contains(&addr.ip())
             })
-            .await?;
+            .await
+            .map_err(|e| format!("establish direct connection using peer offer: {e}"))?;
         eprintln!("nominated_peer={}", direct.remote_address());
         if client {
             direct.channel.send_application(b"field ping").await?;
@@ -158,10 +175,12 @@ async fn main() -> Result<(), Box<dyn Error>> {
         Ok::<_, Box<dyn Error>>(())
     };
     let result = timeout(Duration::from_secs(110), run).await;
-    if let Some(lease) = lease {
-        lease.close().await?;
-    }
+    let cleanup = match lease {
+        Some(lease) => lease.close().await,
+        None => Ok(()),
+    };
     result??;
+    cleanup.map_err(|e| format!("release router port mapping: {e}"))?;
     println!("verified bidirectional Foctet transfer");
     Ok(())
 }
