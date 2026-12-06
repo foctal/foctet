@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## [0.8.0]
 
 - Update the native adapters to Quion 0.3.1, muxtls 0.5, webtrans 0.7 and
   websock 0.7. Applications passing backend connections, streams or

@@ -12,7 +12,7 @@ readme = "README.md"
 [dependencies]
 foctet-core.workspace = true
 thiserror.workspace = true
-foctet-transport = { path = "../foctet-transport", version = "0.7.0", features = ["runtime-tokio"] }
+foctet-transport = { path = "../foctet-transport", version = "0.8.0", features = ["runtime-tokio"] }
 tokio = { version = "1.54.1", features = ["io-util", "net", "time", "sync", "macros", "rt"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

@@ -347,7 +347,7 @@ checksum = "3e44f110d1777dc6559a51e7d45083945ded4f1bf3305494350f693b6d20b9c8"
 
 [[package]]
 name = "foctet-archive"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "blake3",
  "chacha20poly1305",
@@ -365,7 +365,7 @@ dependencies = [
 
 [[package]]
 name = "foctet-core"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "bytes",
  "chacha20poly1305",
@@ -388,7 +388,7 @@ dependencies = [
 
 [[package]]
 name = "foctet-storage-wire"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "base64",
  "foctet-core",
@@ -401,7 +401,7 @@ dependencies = [
 
 [[package]]
 name = "foctet-sync"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "base64",
  "blake3",
