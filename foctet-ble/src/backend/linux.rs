@@ -165,10 +165,22 @@ async fn request_disconnect(device: &bluer::Device) {
     .await;
 }
 
+async fn characteristic_limits(
+    up: &remote::Characteristic,
+    down: &remote::Characteristic,
+) -> Limits {
+    // bluer 0.17 already subtracts five bytes from the MTU property. Keep
+    // that conservative margin instead of trying to reconstruct a raw MTU.
+    let (write, read) = future::zip(up.mtu(), down.mtu()).await;
+    let up = Limits::single_value(write.unwrap_or_default()).up();
+    let down = Limits::single_value(read.unwrap_or_default()).down();
+    Limits { up, down }
+}
+
 async fn client(
     device: &bluer::Device,
     port: &Port,
-    caps: BleCapabilities,
+    mut caps: BleCapabilities,
 ) -> Result<(), BleError> {
     let mut matched = None;
     for service in device.services().await? {
@@ -198,12 +210,16 @@ async fn client(
     let (Some(up), Some(down)) = (up, down) else {
         return Err(BleError::UnsupportedProfile);
     };
+    caps.limits = characteristic_limits(&up, &down).await;
     port.ready(caps)?;
     let write = remote::CharacteristicWriteRequest {
         op_type: WriteOp::Request,
         ..Default::default()
     };
     while let Some(command) = port.next().await {
+        if caps.limits != Limits::default() {
+            port.check_limits(characteristic_limits(&up, &down).await)?;
+        }
         let result = match command.operation() {
             Operation::Read => down.read().await,
             Operation::Write(bytes) => up.write_ext(bytes, &write).await.map(|_| vec![]),
@@ -231,14 +247,18 @@ async fn publish(
                         || req.prepare_authorize
                         || req.op_type != WriteOp::Request
                         || req.mtu < 23
-                        || data.len() > 20
+                        || data.len() > 244
                     {
                         return Err(ReqError::NotSupported);
                     }
-                    port.request(token(req.device_address), Operation::Write(data))
-                        .await
-                        .map(|_| ())
-                        .map_err(|_| ReqError::NotPermitted)
+                    port.request_with_limits(
+                        token(req.device_address),
+                        Operation::Write(data),
+                        Limits::from_att_mtu(req.mtu),
+                    )
+                    .await
+                    .map(|_| ())
+                    .map_err(|_| ReqError::NotPermitted)
                 })
             })),
             ..Default::default()
@@ -255,9 +275,13 @@ async fn publish(
                     if req.offset != 0 || req.mtu < 23 {
                         return Err(ReqError::InvalidOffset);
                     }
-                    port.request(token(req.device_address), Operation::Read)
-                        .await
-                        .map_err(|_| ReqError::NotPermitted)
+                    port.request_with_limits(
+                        token(req.device_address),
+                        Operation::Read,
+                        Limits::from_att_mtu(req.mtu),
+                    )
+                    .await
+                    .map_err(|_| ReqError::NotPermitted)
                 })
             }),
             ..Default::default()
@@ -283,6 +307,7 @@ async fn publish(
         })
         .await?;
     caps.peer_isolation = Support::Available;
+    caps.limits = Limits::MAXIMUM;
     port.ready(caps)?;
     let id = port.reserved().await.ok_or(BleError::Cancelled)?;
     drop(advertisement);

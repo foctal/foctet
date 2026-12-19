@@ -51,6 +51,25 @@ pub async fn verify(
             start.elapsed()
         ));
     }
+    if let Some(stats) = channel.gatt_stats() {
+        let mut summary = String::from("GATT count / mean / max");
+        for (label, timing) in [
+            ("Setup", stats.setup),
+            ("Write", stats.data_writes),
+            ("Read", stats.data_reads),
+            ("Advance", stats.advance_writes),
+            ("Empty", stats.empty_reads),
+            ("Busy", stats.busy_reads),
+        ] {
+            if let Some(mean) = timing.mean() {
+                summary.push_str(&format!(
+                    "\n{label} {} / {mean:.2?} / {:.2?}",
+                    timing.count, timing.max
+                ));
+            }
+        }
+        report(summary);
+    }
     if let Some(stats) = channel.stats() {
         report(format!("Link counters {stats:?}"));
     }

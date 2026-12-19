@@ -100,8 +100,11 @@ after the permission prompt. Keep the activity in the foreground.
 4. Require both endpoints to verify **0, 1,024 and 4,057 bytes** in order
    and show **Orderly close completed**. A probe, discovery or authenticated
    connection alone is insufficient. Record the timing and link counters
-   from the central. The native defaults are 20 bytes per GATT value and a
-   queue high-water mark of at most four messages.
+   from the central. Record the negotiated Up and Down limits (20 to 244
+   bytes per GATT value), GATT operation counts and latencies, and queue
+   high-water mark (at most four messages). Compare verified echo times
+   separately from discovery and authentication, using the same roles,
+   devices, build mode and workload.
 5. Repeat with fresh pins and roles reversed. Then enable **Extended** on
    the central or append `--extended` to its desktop command. Require the
    additional **4,096 and 65,536 bytes** to pass in both directions. These

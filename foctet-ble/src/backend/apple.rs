@@ -74,6 +74,17 @@ extern "C" fn fb_state(key: u64, code: i32) {
     }
 }
 #[unsafe(no_mangle)]
+extern "C" fn fb_capacity(key: u64, bytes: usize, ready: bool) -> bool {
+    let Some(cb) = callbacks::lookup(key) else {
+        return false;
+    };
+    let limits = Limits::single_value(bytes);
+    if ready {
+        cb.ready(limits);
+    }
+    cb.port.check_limits(limits).is_ok()
+}
+#[unsafe(no_mangle)]
 unsafe extern "C" fn fb_found(key: u64, device: *const [u8; 16], rssi: i16) {
     if let Some(cb) = callbacks::lookup(key) {
         // SAFETY: the delegate passes the address of an initialized uuid_t for this call.
@@ -83,7 +94,7 @@ unsafe extern "C" fn fb_found(key: u64, device: *const [u8; 16], rssi: i16) {
 #[unsafe(no_mangle)]
 unsafe extern "C" fn fb_complete(key: u64, id: u64, bytes: *const u8, len: usize) {
     if let Some(cb) = callbacks::lookup(key) {
-        if len > 20 || (len != 0 && bytes.is_null()) {
+        if len > 244 || (len != 0 && bytes.is_null()) {
             return cb.state(4);
         }
         // SAFETY: the delegate keeps its immutable NSData alive throughout this callback.
@@ -96,21 +107,36 @@ unsafe extern "C" fn fb_complete(key: u64, id: u64, bytes: *const u8, len: usize
     }
 }
 #[unsafe(no_mangle)]
-unsafe extern "C" fn fb_request(key: u64, device: *const [u8; 16], data: *mut u8, len: i32) -> i32 {
+unsafe extern "C" fn fb_request(
+    key: u64,
+    device: *const [u8; 16],
+    data: *mut u8,
+    len: i32,
+    capacity: usize,
+    bytes: usize,
+) -> i32 {
     let Some(cb) = callbacks::lookup(key) else {
         return -1;
     };
-    if !(-1..=20).contains(&len) {
+    if capacity != 244 || !(-1..=244).contains(&len) {
         return -1;
     }
-    // SAFETY: the delegate supplies a uuid_t and a writable 20-byte stack buffer.
-    let (peer, buffer) = unsafe { (Device(*device), std::slice::from_raw_parts_mut(data, 20)) };
+    // SAFETY: the delegate supplies a uuid_t and a writable stack buffer of the checked capacity.
+    let (peer, buffer) = unsafe {
+        (
+            Device(*device),
+            std::slice::from_raw_parts_mut(data, capacity),
+        )
+    };
     let op = if len < 0 {
         Operation::Read
     } else {
         Operation::Write(buffer[..len as usize].to_vec())
     };
-    match future::block_on(cb.port.request(peer, op)) {
+    match future::block_on(
+        cb.port
+            .request_with_limits(peer, op, Limits::single_value(bytes)),
+    ) {
         Ok(value) if value.len() <= buffer.len() => {
             buffer[..value.len()].copy_from_slice(&value);
             value.len() as i32

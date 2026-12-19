@@ -3,8 +3,8 @@
 
 use crate::*;
 use async_channel::{Receiver, Sender, bounded};
-use std::sync::OnceLock;
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Mutex, OnceLock};
 
 #[cfg(all(feature = "native", target_os = "android"))]
 pub mod android;
@@ -52,6 +52,8 @@ pub struct Command {
     id: u64,
     op: Operation,
     reply: Reply,
+    started: Instant,
+    metrics: Arc<Mutex<GattStats>>,
 }
 
 impl Command {
@@ -70,6 +72,15 @@ impl Command {
                 Err(BleError::InvalidFragment)
             }
         });
+        if let Ok(response) = &value
+            && !self.reply.is_closed()
+        {
+            let elapsed = self.started.elapsed();
+            self.metrics
+                .lock()
+                .unwrap()
+                .record(&self.op, response, elapsed);
+        }
         let _ = self.reply.try_send(value);
     }
 }
@@ -85,12 +96,14 @@ pub struct Port {
     failure: Sender<BleError>,
     reserved: Receiver<()>,
     owner: Arc<OnceLock<Device>>,
+    selected: Arc<OnceLock<Limits>>,
 }
 
 pub(crate) struct Request {
     pub device: Device,
     pub op: Operation,
     pub reply: Reply,
+    pub limits: Limits,
 }
 
 impl Port {
@@ -128,19 +141,38 @@ impl Port {
     /// Only pass validated offset-zero requests with a proven requester.
     /// Reject commands, prepared writes, batches and blobs at the OS boundary.
     pub async fn request(&self, device: Device, op: Operation) -> Result<Vec<u8>, BleError> {
+        self.request_with_limits(device, op, Limits::MAXIMUM).await
+    }
+
+    /// Constrain the publication ceiling with this requester's current ATT limits.
+    /// Pass `Limits::default()` when the connection MTU is unknown.
+    pub async fn request_with_limits(
+        &self,
+        device: Device,
+        op: Operation,
+        limits: Limits,
+    ) -> Result<Vec<u8>, BleError> {
         if self.failure.is_closed() {
             return Err(BleError::Closed);
         }
         if self.owner.get().is_some_and(|owner| owner != &device) {
             return Err(BleError::PeerIsolation);
         }
-        if matches!(&op, Operation::Write(v) if v.len() > 244) {
+        if self.owner.get() == Some(&device) {
+            self.check_limits(limits)?;
+        }
+        if matches!(&op, Operation::Write(v) if v.len() > usize::from(limits.up())) {
             return Err(BleError::InvalidFragment);
         }
         let (reply, rx) = bounded(1);
         if self
             .requests
-            .try_send(Request { device, op, reply })
+            .try_send(Request {
+                device,
+                op,
+                reply,
+                limits,
+            })
             .is_err()
         {
             self.fail(BleError::Transport);
@@ -163,6 +195,21 @@ impl Port {
         }
         result
     }
+
+    /// Report the current bound for the connected client or reserved requester.
+    /// After ACCEPT the transcript is immutable, even if the link grows.
+    pub fn check_limits(&self, current: Limits) -> Result<(), BleError> {
+        if self.failure.is_closed() {
+            return Err(BleError::Closed);
+        }
+        if let Some(&fixed) = self.selected.get()
+            && current.intersect(fixed) != fixed
+        {
+            self.fail(BleError::UnsupportedProfile);
+            return Err(BleError::UnsupportedProfile);
+        }
+        Ok(())
+    }
 }
 
 pub(crate) struct Driver {
@@ -173,6 +220,8 @@ pub(crate) struct Driver {
     pub failure: Receiver<BleError>,
     pub retired: Receiver<()>,
     ids: AtomicU64,
+    pub metrics: Arc<Mutex<GattStats>>,
+    pub selected: Arc<OnceLock<Limits>>,
     reserved: Sender<()>,
     owner: Arc<OnceLock<Device>>,
 }
@@ -202,7 +251,9 @@ impl Driver {
         let (retire, retired) = bounded(1);
         let (reserved, reservation) = bounded(1);
         let owner = Arc::new(OnceLock::new());
+        let selected = Arc::new(OnceLock::new());
         let port = Port {
+            selected: selected.clone(),
             owner: owner.clone(),
             generation: GENERATION.fetch_add(1, Ordering::Relaxed),
             ready,
@@ -231,6 +282,8 @@ impl Driver {
             failure: failure_rx,
             retired,
             ids: AtomicU64::new(1),
+            metrics: Arc::default(),
+            selected,
             reserved,
             owner,
         })
@@ -257,7 +310,13 @@ impl Driver {
         let (reply, rx) = bounded(1);
         let id = self.ids.fetch_add(1, Ordering::Relaxed);
         self.commands
-            .try_send(Command { id, op, reply })
+            .try_send(Command {
+                id,
+                op,
+                reply,
+                started: Instant::now(),
+                metrics: self.metrics.clone(),
+            })
             .map_err(|_| self.error())?;
         timed(
             Phase::Progress,

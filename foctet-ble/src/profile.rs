@@ -30,6 +30,32 @@ impl Default for Limits {
 }
 
 impl Limits {
+    pub(crate) const MAXIMUM: Self = Self { up: 244, down: 244 };
+
+    /// A lower bound from a single ATT operation, never a long-write maximum.
+    #[cfg(any(test, feature = "native"))]
+    pub(crate) fn single_value(bytes: usize) -> Self {
+        if !(20..=514).contains(&bytes) {
+            return Self::default();
+        }
+        let size = bytes.min(244) as u16;
+        Self {
+            up: size,
+            down: size,
+        }
+    }
+
+    #[cfg(any(
+        test,
+        all(
+            feature = "native",
+            any(target_os = "linux", target_os = "android", windows)
+        )
+    ))]
+    pub(crate) fn from_att_mtu(mtu: u16) -> Self {
+        Self::single_value(usize::from(mtu.saturating_sub(3)))
+    }
+
     /// Clamp known operation limits to ATT MTU minus three and the profile ceiling.
     pub fn new(mtu: u16, up: u16, down: u16) -> Result<Self, BleError> {
         let cap = mtu.saturating_sub(3).min(244);

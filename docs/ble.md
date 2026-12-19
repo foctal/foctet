@@ -103,10 +103,26 @@ See the platform guidance for [Core Bluetooth](https://developer.apple.com/libra
 ## Link profile v1
 
 Only the service UUID appears in application advertising data. Native adapters
-use conservative 20-byte values and no Wake notifications. A host adapter
-may negotiate larger single-operation values independently per direction.
-Use the smaller peer offer, local operation limit, ATT MTU minus three and
-244 bytes. Abort on shrink. Long-write support cannot establish the limit.
+use polling without Wake notifications. By default each direction negotiates
+the smallest of the peer offer, local single-operation capacity, ATT MTU
+minus three, and 244 bytes. An unknown capacity or a legacy 20-byte offer
+keeps that direction at 20 bytes. Use
+`BleConfig::default().with_limits(Limits::default())` to cap both at 20.
+The selected limits stay fixed for the link. A smaller observed capacity
+ends the link. A larger capacity can be used on the next connection.
+
+Android uses the reported MTU, Windows uses the GATT session PDU size,
+and Linux uses BlueZ characteristic and request limits. Core Bluetooth
+uses the smaller of the two write limits on the central and the requester's
+maximum update length on the peripheral. Long-write support alone cannot
+establish a limit. Up still requires a write response. Custom backends can
+pass requester-specific bounds to `Port::request_with_limits`.
+
+Android centrals request high connection priority and Apple peripherals
+request low latency for the reserved peer. On teardown they request
+balanced priority and medium latency respectively, when possible. The OS
+controls the effective settings. Update the Android Java bridge and Rust
+library together to enable MTU reporting.
 
 | Attribute | UUID | Access |
 | --- | --- | --- |
@@ -188,15 +204,23 @@ and Android examples. They share a pinned echo protocol. A basic run checks
 authentication, exact echoes of 0, 1,024 and 4,057 bytes, and orderly close.
 The extended workload adds segmented 4 KiB and 64 KiB transfers.
 
+On a live central, `BleChannel::gatt_stats()` reports successful operations
+since setup, including the handshake. Each category records a count, total
+duration and maximum duration. The examples show count, mean and maximum.
+Times include local queueing and backend dispatch through completion.
+They do not measure the radio connection interval. Counters retain no
+payloads or device identifiers. Read them before closing the channel.
+
 ### Hardware coverage
 
-These results describe individual foreground trials with 20-byte GATT
-values. Hardware, drivers and OS permissions can affect either role.
+These results describe individual foreground trials. Hardware, drivers
+and OS permissions can affect either role. Only the macOS and Android
+pair has been verified here with negotiated values above 20 bytes.
 
 | Device pair | Observed interoperability |
 | --- | --- |
 | macOS and Windows | Basic exchange in both role assignments. A watcher abort may require a fresh scan. |
-| macOS and Android | Basic exchange in both role assignments. A mismatched pin prevented delivery and cancellation stopped the transfer in each case. |
+| macOS and Android | Basic exchange at 20 and 244 bytes in both role assignments. Extended exchange at 244 bytes in both assignments. A mismatched pin prevented delivery and cancellation stopped the transfer in each case. |
 | macOS and iOS | Device exchange reported. Coverage of each role was not recorded separately. |
 | macOS and Linux | The Linux central completed a basic exchange with an LE-only controller and USB autosuspend disabled. Stock Ubuntu 24.04 BlueZ 5.72 could advertise as a peripheral but could not accept OPEN. See [Linux requirements](#native-hosts). |
 

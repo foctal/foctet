@@ -37,7 +37,7 @@ jobs:
         run: |
           bin="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
           "$bin/llvm-nm" -D --defined-only target/aarch64-linux-android/debug/examples/libble_mobile.so > "$RUNNER_TEMP/exports"
-          for method in install state found complete request; do
+          for method in install state found complete request requestWithMtu capacity; do
             grep -q " Java_org_foctet_ble_FoctetBle_${method}$" "$RUNNER_TEMP/exports"
           done
           for method in pin status start cancel; do

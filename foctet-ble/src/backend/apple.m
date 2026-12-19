@@ -4,7 +4,8 @@
 extern void fb_state(uint64_t, int);
 extern void fb_found(uint64_t, const uint8_t *, int16_t);
 extern void fb_complete(uint64_t, uint64_t, const uint8_t *, size_t);
-extern int fb_request(uint64_t, const uint8_t *, uint8_t *, int);
+extern int fb_request(uint64_t, const uint8_t *, uint8_t *, int, size_t, size_t);
+extern bool fb_capacity(uint64_t, size_t, bool);
 
 @interface FoctetBLE : NSObject <CBCentralManagerDelegate, CBPeripheralDelegate, CBPeripheralManagerDelegate>
 @property uint64_t key, pending;
@@ -16,10 +17,18 @@ extern int fb_request(uint64_t, const uint8_t *, uint8_t *, int);
 @property (strong) CBCentralManager *central;
 @property (strong) CBPeripheralManager *server;
 @property (strong) CBPeripheral *remote;
+@property (strong) CBCentral *reserved;
 @property (strong) CBCharacteristic *write, *read;
 @end
 
 @implementation FoctetBLE
+// A write command must fit in one ATT PDU. Use its size only as an
+// MTU bound. All actual writes still require a response.
+- (NSUInteger)clientLimit {
+    NSUInteger single = [self.remote maximumWriteValueLengthForType:CBCharacteristicWriteWithoutResponse];
+    NSUInteger acknowledged = [self.remote maximumWriteValueLengthForType:CBCharacteristicWriteWithResponse];
+    return MIN(single, acknowledged);
+}
 - (void)suspend:(NSNotification *)note { fb_state(self.key, 7); }
 - (BOOL)powered:(CBManagerState)state {
     switch (state) {
@@ -87,7 +96,8 @@ extern int fb_request(uint64_t, const uint8_t *, uint8_t *, int);
             self.read = c;
         }
     }
-    fb_state(self.key, self.write && self.read ? 0 : 6);
+    if (!self.write || !self.read) { fb_state(self.key, 6); return; }
+    fb_capacity(self.key, [self clientLimit], true);
 }
 - (void)peripheral:(CBPeripheral *)p didWriteValueForCharacteristic:(CBCharacteristic *)c error:(NSError *)error {
     if (!self.pending) return;
@@ -121,15 +131,23 @@ extern int fb_request(uint64_t, const uint8_t *, uint8_t *, int);
 }
 - (void)handle:(CBATTRequest *)req write:(BOOL)write {
     uuid_t token;
-    uint8_t data[20] = {0};
+    uint8_t data[244] = {0};
     CBATTError status = CBATTErrorRequestNotSupported;
     if (req.offset == 0 && req.central && [req.characteristic.UUID isEqual:(write ? self.up : self.down)]
         && (!write || (req.value.length && req.value.length <= sizeof(data)))) {
         [req.central.identifier getUUIDBytes:token];
         if (write) [req.value getBytes:data length:req.value.length];
-        int n = fb_request(self.key, token, data, write ? (int)req.value.length : -1);
+        // Notifications also have a three-byte ATT header. Bound the
+        // dynamic response by this requester's single-PDU capacity.
+        int n = fb_request(self.key, token, data, write ? (int)req.value.length : -1,
+                           sizeof(data), req.central.maximumUpdateValueLength);
         if (n >= 0) {
-            if (write && self.server.isAdvertising) [self.server stopAdvertising];
+            if (write && !self.reserved) {
+                self.reserved = req.central;
+                if (self.server.isAdvertising) [self.server stopAdvertising];
+                [self.server setDesiredConnectionLatency:CBPeripheralManagerConnectionLatencyLow
+                                             forCentral:self.reserved];
+            }
             if (!write) req.value = [NSData dataWithBytes:data length:n];
             status = CBATTErrorSuccess;
         }
@@ -172,6 +190,7 @@ void fb_command(void *handle, uint64_t op, const uint8_t *bytes, size_t len) {
         FoctetBLE *d = (__bridge FoctetBLE *)handle;
         NSData *data = bytes ? [NSData dataWithBytes:bytes length:len] : nil;
         dispatch_async(d.queue, ^{
+            if (!fb_capacity(d.key, [d clientLimit], false)) return;
             if (d.pending) { fb_state(d.key, 4); return; }
             d.pending = op;
             d.pendingWrite = data != nil;
@@ -192,7 +211,13 @@ void fb_stop(void *handle) {
             if (d.central.isScanning) [d.central stopScan];
             if (d.remote) [d.central cancelPeripheralConnection:d.remote];
             if (d.server.isAdvertising) [d.server stopAdvertising];
-            if (d.server.state == CBManagerStatePoweredOn) [d.server removeAllServices];
+            if (d.server.state == CBManagerStatePoweredOn) {
+                if (d.reserved) {
+                    [d.server setDesiredConnectionLatency:CBPeripheralManagerConnectionLatencyMedium
+                                              forCentral:d.reserved];
+                }
+                [d.server removeAllServices];
+            }
         });
     }
 }

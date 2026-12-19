@@ -66,19 +66,24 @@ pub(super) fn run(
 }
 
 impl Callbacks {
+    pub fn ready(&self, limits: Limits) {
+        let mut caps = BleCapabilities {
+            radio: Support::Available,
+            permission: Support::Available,
+            limits,
+            ..Default::default()
+        };
+        if self.server {
+            // The requester-specific bound arrives with OPEN.
+            caps.peer_isolation = Support::Available;
+            caps.limits = Limits::MAXIMUM;
+        }
+        let _ = self.port.ready(caps);
+    }
+
     pub fn state(&self, code: i32) {
         match code {
-            0 => {
-                let mut caps = BleCapabilities {
-                    radio: Support::Available,
-                    permission: Support::Available,
-                    ..Default::default()
-                };
-                if self.server {
-                    caps.peer_isolation = Support::Available;
-                }
-                let _ = self.port.ready(caps);
-            }
+            0 => self.ready(Limits::default()),
             1 => self.port.fail(BleError::Permission),
             2 => self.port.fail(BleError::RadioUnavailable),
             3 => self.port.fail(BleError::NoComplementaryRole),

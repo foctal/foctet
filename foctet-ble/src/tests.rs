@@ -648,3 +648,162 @@ fn stopped_driver_never_submits_a_queued_write() {
         assert!(port.next().await.is_none());
     });
 }
+
+#[test]
+fn automatic_limits_intersect_both_peers_and_an_explicit_ceiling() {
+    future::block_on(async {
+        let limits = |up, down| Limits::new(247, up, down).unwrap();
+        let legacy = Limits::default();
+        let fast = limits(244, 244);
+        for (client, server, ceiling, expected) in [
+            (legacy, fast, None, legacy),
+            (fast, legacy, None, legacy),
+            (fast, fast, Some(legacy), legacy),
+            (limits(182, 244), limits(244, 64), None, limits(182, 64)),
+            (fast, fast, None, fast),
+        ] {
+            let (a, b) = testing::pair(client, server);
+            let mut listener = b.listen(Default::default()).await.unwrap();
+            let mut scan = a.scan(Default::default()).await.unwrap();
+            let hint = scan.next().await.unwrap().unwrap();
+            let config = ceiling
+                .map(|cap| BleConfig::default().with_limits(cap))
+                .unwrap_or_default();
+            let (a, b) = future::zip(
+                a.connect(hint, auth(1, 2, "mtu"), config),
+                listener.accept(auth(2, 1, "mtu"), BleConfig::default()),
+            )
+            .await;
+            let (mut a, mut b) = (a.unwrap(), b.unwrap());
+            assert_eq!(a.stats().unwrap().limits, expected);
+            assert_eq!(b.stats().unwrap().limits, expected);
+            let payload = vec![7; a.max_payload_len()];
+            a.send(&payload).await.unwrap();
+            assert_eq!(b.recv().await.unwrap(), payload);
+            b.send(&payload).await.unwrap();
+            assert_eq!(a.recv().await.unwrap(), payload);
+            let (tx, rx) = future::zip(a.close(), b.recv()).await;
+            tx.unwrap();
+            assert_eq!(rx, Err(BleError::Closed));
+        }
+    });
+}
+
+#[test]
+fn observed_mtu_is_conservative_and_capped() {
+    for (mtu, expected) in [
+        (0, 20),
+        (22, 20),
+        (23, 20),
+        (185, 182),
+        (247, 244),
+        (517, 244),
+        (518, 20),
+        (u16::MAX, 20),
+    ] {
+        let limits = Limits::from_att_mtu(mtu);
+        assert_eq!((limits.up(), limits.down()), (expected, expected));
+    }
+    assert_eq!(Limits::single_value(usize::MAX), Limits::default());
+}
+
+#[test]
+fn gatt_counts_distinguish_data_from_flow_control() {
+    future::block_on(async {
+        for (limit, fragments) in [(20, 373), (182, 24), (244, 18)] {
+            let (mut a, mut b) = connected(Limits::single_value(limit)).await;
+            assert!(b.gatt_stats().is_none());
+            let before = a.gatt_stats().unwrap();
+            assert_eq!(before.setup.count, 2);
+            let msg = vec![42; 4057];
+            a.send(&msg).await.unwrap();
+            assert_eq!(b.recv().await.unwrap(), msg);
+            b.send(&msg).await.unwrap();
+            assert_eq!(a.recv().await.unwrap(), msg);
+            let after = a.gatt_stats().unwrap();
+            assert_eq!(
+                after.data_writes.count - before.data_writes.count,
+                fragments
+            );
+            assert_eq!(after.data_reads.count - before.data_reads.count, fragments);
+            assert_eq!(
+                after.advance_writes.count - before.advance_writes.count,
+                fragments
+            );
+            assert!(after.empty_reads.count > before.empty_reads.count);
+            assert!(after.data_reads.mean().unwrap() <= after.data_reads.max);
+        }
+    });
+    let mut m = GattStats::default();
+    assert_eq!(m.busy_reads.mean(), None);
+    for ms in [4, 8] {
+        m.record(
+            &backend::Operation::Read,
+            &[profile::BUSY],
+            Duration::from_millis(ms),
+        );
+    }
+    assert_eq!(m.busy_reads.count, 2);
+    assert_eq!(m.busy_reads.mean(), Some(Duration::from_millis(6)));
+    assert_eq!(m.busy_reads.max, Duration::from_millis(8));
+    assert_eq!(m.empty_reads.count, 0);
+}
+
+#[test]
+fn only_the_reserved_peers_mtu_can_end_a_link() {
+    struct VariableMtu(std::sync::mpsc::Sender<()>);
+    impl Backend for VariableMtu {
+        fn run(&self, _: Mode, port: backend::Port) -> Result<(), BleError> {
+            use backend::Operation::*;
+            port.ready(BleCapabilities {
+                peer_isolation: Support::Available,
+                limits: Limits::MAXIMUM,
+                ..Default::default()
+            })?;
+            future::block_on(async {
+                let owner = Device([3; 16]);
+                let other = Device([8; 16]);
+                let offer = Setup {
+                    id: 7,
+                    limits: Limits::MAXIMUM,
+                };
+                let initial = Limits::new(185, 64, 182).unwrap();
+                port.request_with_limits(owner, Write(offer.encode(false)), initial)
+                    .await?;
+                let expected = offer.select(initial).encode(true);
+                assert_eq!(
+                    port.request_with_limits(owner, Read, Limits::MAXIMUM)
+                        .await?,
+                    expected
+                );
+                assert_eq!(
+                    port.request_with_limits(other, Read, Limits::default())
+                        .await,
+                    Err(BleError::PeerIsolation)
+                );
+                assert_eq!(
+                    port.request_with_limits(owner, Read, initial).await?,
+                    expected
+                );
+                let smaller = Limits::new(185, 64, 181).unwrap();
+                assert_eq!(
+                    port.request_with_limits(owner, Read, smaller).await,
+                    Err(BleError::UnsupportedProfile)
+                );
+                assert!(future::poll_once(port.stopped()).await.is_some());
+                self.0.send(()).unwrap();
+                Ok(())
+            })
+        }
+    }
+    future::block_on(async {
+        let (done, completed) = std::sync::mpsc::channel();
+        let adapter = BleAdapter::new(VariableMtu(done));
+        let mut listener = adapter.listen(Default::default()).await.unwrap();
+        assert!(matches!(
+            listener.accept(auth(2, 1, "mtu"), Default::default()).await,
+            Err(BleError::UnsupportedProfile)
+        ));
+        completed.recv_timeout(Duration::from_secs(2)).unwrap();
+    });
+}

@@ -127,7 +127,7 @@ extern "system" fn Java_org_foctet_ble_FoctetBle_complete(
     data: JByteArray,
 ) {
     if let Some(cb) = callbacks::lookup(key as u64) {
-        if env.get_array_length(&data).is_ok_and(|n| n <= 20)
+        if env.get_array_length(&data).is_ok_and(|n| n <= 244)
             && let Ok(data) = env.convert_byte_array(data)
         {
             cb.complete(id as u64, data);
@@ -137,12 +137,47 @@ extern "system" fn Java_org_foctet_ble_FoctetBle_complete(
     }
 }
 #[unsafe(no_mangle)]
+extern "system" fn Java_org_foctet_ble_FoctetBle_capacity(
+    _: JNIEnv,
+    _: JClass,
+    key: i64,
+    mtu: i32,
+    ready: jni::sys::jboolean,
+) -> jni::sys::jboolean {
+    let Some(cb) = callbacks::lookup(key as u64) else {
+        return jni::sys::JNI_FALSE;
+    };
+    let limits = att_limits(mtu);
+    if ready != 0 {
+        cb.ready(limits);
+    }
+    cb.port.check_limits(limits).is_ok().into()
+}
+
+fn att_limits(mtu: i32) -> Limits {
+    Limits::from_att_mtu(mtu.try_into().unwrap_or_default())
+}
+
+// Hosts built with the original Java bridge have no per-device MTU callback.
+#[unsafe(no_mangle)]
 extern "system" fn Java_org_foctet_ble_FoctetBle_request(
+    env: JNIEnv,
+    class: JClass,
+    key: i64,
+    device: JByteArray,
+    data: JByteArray,
+) -> jni::sys::jbyteArray {
+    Java_org_foctet_ble_FoctetBle_requestWithMtu(env, class, key, device, data, 23)
+}
+
+#[unsafe(no_mangle)]
+extern "system" fn Java_org_foctet_ble_FoctetBle_requestWithMtu(
     env: JNIEnv,
     _: JClass,
     key: i64,
     device: JByteArray,
     data: JByteArray,
+    mtu: i32,
 ) -> jni::sys::jbyteArray {
     let handle = || {
         let cb = callbacks::lookup(key as u64)?;
@@ -150,12 +185,13 @@ extern "system" fn Java_org_foctet_ble_FoctetBle_request(
         let op = if data.is_null() {
             Operation::Read
         } else {
-            if env.get_array_length(&data).ok()? > 20 {
+            if env.get_array_length(&data).ok()? > 244 {
                 return None;
             }
             Operation::Write(env.convert_byte_array(data).ok()?)
         };
-        let response = future::block_on(cb.port.request(peer, op)).ok()?;
+        let response =
+            future::block_on(cb.port.request_with_limits(peer, op, att_limits(mtu))).ok()?;
         Some(env.byte_array_from_slice(&response).ok()?.into_raw())
     };
     handle().unwrap_or(std::ptr::null_mut())

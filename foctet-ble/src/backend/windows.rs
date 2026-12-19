@@ -165,10 +165,14 @@ async fn characteristic(
     }
     Ok(result.Characteristics()?.GetAt(0)?)
 }
+fn session_limits(session: &GattSession) -> Limits {
+    Limits::from_att_mtu(session.MaxPduSize().unwrap_or_default())
+}
+
 async fn client(
     dev: &BluetoothLEDevice,
     port: &Port,
-    caps: BleCapabilities,
+    mut caps: BleCapabilities,
 ) -> Result<(), BleError> {
     let result = dev
         .GetGattServicesForUuidWithCacheModeAsync(
@@ -194,8 +198,12 @@ async fn client(
     {
         return Err(BleError::UnsupportedProfile);
     }
+    let session = service.Session().ok();
+    let current = || session.as_ref().map(session_limits).unwrap_or_default();
+    caps.limits = current();
     port.ready(caps)?;
     while let Some(cmd) = port.next().await {
+        port.check_limits(current())?;
         let result: Result<_, BleError> = async {
             let value = match cmd.operation() {
                 Operation::Read => {
@@ -247,6 +255,7 @@ impl Server {
         if id.is_empty() || session.SessionStatus().ok()? != GattSessionStatus::Active {
             return None;
         }
+        let limits = session_limits(&session);
         if matches!(&op,Operation::Write(data) if profile::Setup::parse(data,false).is_ok()) {
             let _ = self.owner.set((id.clone(), session));
         }
@@ -254,7 +263,8 @@ impl Server {
         if owner != &id || original.SessionStatus().ok()? != GattSessionStatus::Active {
             return None;
         }
-        future::block_on(self.port.request(Device([1; 16]), op)).ok()
+        let limits = limits.intersect(session_limits(original));
+        future::block_on(self.port.request_with_limits(Device([1; 16]), op, limits)).ok()
     }
 }
 
@@ -316,7 +326,7 @@ async fn publish(port: &Port, mut caps: BleCapabilities) -> Result<(), BleError>
         let req = args.GetRequestAsync()?.join()?;
         if req.Option()? == GattWriteOption::WriteWithResponse
             && req.Offset()? == 0
-            && req.Value()?.Length()? <= 20
+            && req.Value()?.Length()? <= 244
             && writer
                 .request(args.Session()?, Operation::Write(bytes(req.Value()?)?))
                 .is_some()
@@ -364,6 +374,7 @@ async fn publish(port: &Port, mut caps: BleCapabilities) -> Result<(), BleError>
         let (status, error) = event.map_err(|_| BleError::Closed)?;
         if advertising_ready(started, status, error)? {
             caps.peer_isolation = Support::Available;
+            caps.limits = Limits::MAXIMUM;
             port.ready(caps)?;
             started = true;
         }
@@ -373,6 +384,7 @@ async fn publish(port: &Port, mut caps: BleCapabilities) -> Result<(), BleError>
     // Keep it published until teardown. Server checks the owner on every request.
     let (_, session) = owner.get().ok_or(BleError::PeerIsolation)?;
     while session.SessionStatus()? == GattSessionStatus::Active {
+        port.check_limits(session_limits(session))?;
         Delay::new(Duration::from_millis(250)).await;
     }
     Err(BleError::Closed)

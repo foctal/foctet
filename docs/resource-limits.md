@@ -6,7 +6,7 @@ Size configurable limits for the workload and available memory.
 
 | Surface | Default | Hard maximum | Enforcement point |
 | --- | ---: | ---: | --- |
-| [BLE v1](ble.md) ATT value | 20 bytes | 244 bytes | Independent Up and Down limits, including the 9-byte DATA header |
+| [BLE v1](ble.md) ATT value | Negotiated, 20-byte fallback | 244 bytes | Independent Up and Down limits, including the 9-byte DATA header |
 | BLE handshaking / active message | 199 / 4,096 bytes | 4,057 application bytes | One assembly per direction, four queued messages per direction, 16 native requests |
 | BLE discovery / handshake admission | 30 seconds, 32 hints | One listener, one handshake per adapter | Six admissions per minute with burst two |
 | BLE key usage | Rotate at 8 MiB or 450 seconds | 16 MiB per direction or 900 seconds | Sealed message bytes including controls, whichever limit is reached first |

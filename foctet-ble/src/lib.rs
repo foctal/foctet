@@ -5,6 +5,7 @@
 pub mod backend;
 mod channel;
 mod link;
+mod metrics;
 pub mod profile;
 #[cfg(any(test, feature = "test-util"))]
 pub mod testing;
@@ -15,6 +16,7 @@ pub use channel::{BleChannel, PinnedBleAuth};
 use foctet_transport::{HandshakeConcurrencyLimiter, HandshakeRateLimiter};
 use futures_lite::future;
 use futures_timer::Delay;
+pub use metrics::{GattStats, OperationStats};
 pub use profile::Limits;
 use std::{
     sync::{Arc, Weak},
@@ -125,13 +127,23 @@ impl BleCapabilities {
     }
 }
 
-#[derive(Clone, Copy, Default)]
+/// Connection policy. By default negotiate up to the backend's proven
+/// single-operation limits. Unknown capabilities remain at 20 bytes.
+#[derive(Clone, Copy)]
 pub struct BleConfig {
     limits: Limits,
 }
 
+impl Default for BleConfig {
+    fn default() -> Self {
+        Self {
+            limits: Limits::MAXIMUM,
+        }
+    }
+}
+
 impl BleConfig {
-    /// Opt in to larger values only when the backend also proves support.
+    /// Cap each direction independently. Use `Limits::default()` to force 20 bytes.
     pub fn with_limits(mut self, limits: Limits) -> Self {
         self.limits = limits;
         self

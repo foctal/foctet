@@ -41,6 +41,7 @@ pub(crate) struct BleMessageTransport {
     pub setup: (Setup, Setup),
     started: Instant,
     pub expect_rekey: std::cell::Cell<bool>,
+    metrics: Option<Arc<std::sync::Mutex<GattStats>>>,
 }
 impl Drop for BleMessageTransport {
     fn drop(&mut self) {
@@ -62,6 +63,9 @@ impl BleMessageTransport {
     }
     pub fn activate(&self) {
         self.shared.active.store(true, Ordering::Release);
+    }
+    pub fn gatt_stats(&self) -> Option<GattStats> {
+        self.metrics.as_ref().map(|m| *m.lock().unwrap())
     }
     pub fn stats(&self) -> LinkStats {
         LinkStats {
@@ -144,6 +148,7 @@ pub(crate) async fn start(
     let (ready, setup) = bounded(1);
     let shared = Arc::new(Shared::default());
     let retired = driver.retired.clone();
+    let metrics = window.is_none().then(|| driver.metrics.clone());
     let mut link = Link {
         driver,
         shared: shared.clone(),
@@ -198,6 +203,7 @@ pub(crate) async fn start(
         setup,
         started,
         expect_rekey: std::cell::Cell::new(false),
+        metrics,
     })
 }
 
@@ -257,7 +263,11 @@ impl Link {
             };
             window.reserve()?;
             self.driver.reserve(req.device);
-            let accept = open.select(self.limits);
+            let accept = open.select(self.limits.intersect(req.limits));
+            self.driver
+                .selected
+                .set(accept.limits)
+                .map_err(|_| InvalidFragment)?;
             self.limits = accept.limits;
             req.reply
                 .try_send(Ok(vec![]))
@@ -303,6 +313,10 @@ impl Link {
             if req.device != device {
                 let _ = req.reply.try_send(Err(BleError::PeerIsolation));
                 continue;
+            }
+            // A request can already have been queued while OPEN was being reserved.
+            if req.limits.intersect(self.limits) != self.limits {
+                return Err(BleError::UnsupportedProfile);
             }
             self.submit()?;
             let value = match req.op {
@@ -354,6 +368,10 @@ impl Link {
         if accept.id != open.id || open.select(accept.limits) != accept {
             return Err(InvalidFragment);
         }
+        self.driver
+            .selected
+            .set(accept.limits)
+            .map_err(|_| InvalidFragment)?;
         self.limits = accept.limits;
         self.ready
             .try_send((open, accept))

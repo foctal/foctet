@@ -9,6 +9,7 @@ import android.content.IntentFilter;
 import android.os.Build;
 import android.os.ParcelUuid;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.UUID;
 
 /** Foreground bridge. Install after loading the host library and granting permissions. */
@@ -24,6 +25,11 @@ public final class FoctetBle {
     private volatile BluetoothGattCharacteristic read, write;
     private long operation;
     private boolean writing;
+    private volatile int clientMtu = 23;
+    private boolean negotiating;
+    private boolean highPriority;
+    // Accessed under the server callback monitor. Never share an MTU across peers.
+    private final HashMap<BluetoothDevice, Integer> serverMtus = new HashMap<>();
     private boolean observingRadio;
     private final BroadcastReceiver radio = new BroadcastReceiver() {
         @Override public void onReceive(Context ignored, Intent intent) {
@@ -40,7 +46,8 @@ public final class FoctetBle {
     private static native void state(long key, int code);
     private static native void found(long key, byte[] device, int rssi);
     private static native void complete(long key, long operation, byte[] value);
-    private static native byte[] request(long key, byte[] device, byte[] value);
+    private static native byte[] requestWithMtu(long key, byte[] device, byte[] value, int mtu);
+    private static native boolean capacity(long key, int mtu, boolean ready);
 
     private static byte[] token(BluetoothDevice device) {
         byte[] id = new byte[16];
@@ -130,7 +137,17 @@ public final class FoctetBle {
             catch (RuntimeException failure) { state(key, 4); }
         }
         public synchronized void onConnectionStateChange(BluetoothDevice device, int status, int next) {
-            if (!stopped && device.equals(owner) && next == BluetoothProfile.STATE_DISCONNECTED) state(key, 5);
+            if (next == BluetoothProfile.STATE_DISCONNECTED) {
+                serverMtus.remove(device);
+                if (!stopped && device.equals(owner)) state(key, 5);
+            }
+        }
+        @Override public synchronized void onMtuChanged(BluetoothDevice device, int mtu) {
+            if (stopped || (owner != null && !device.equals(owner))) return;
+            if (device.equals(owner)) capacity(key, mtu, false);
+            if (device.equals(owner) || serverMtus.size() < 16 || serverMtus.containsKey(device)) {
+                serverMtus.put(device, mtu);
+            }
         }
         public void onCharacteristicReadRequest(BluetoothDevice device, int id, int offset,
                                                 BluetoothGattCharacteristic characteristic) {
@@ -139,7 +156,7 @@ public final class FoctetBle {
         public void onCharacteristicWriteRequest(BluetoothDevice device, int id, BluetoothGattCharacteristic characteristic,
                                                   boolean prepare, boolean response, int offset, byte[] data) {
             if (response) respond(device, id, !prepare && offset == 0 && up.equals(characteristic.getUuid())
-                    && data != null && data.length <= 20, data);
+                    && data != null && data.length <= 244, data);
         }
         public void onExecuteWrite(BluetoothDevice device, int id, boolean execute) {
             respond(device, id, false, null);
@@ -147,7 +164,8 @@ public final class FoctetBle {
         private synchronized void respond(BluetoothDevice device, int id, boolean valid, byte[] data) {
             if (stopped) return;
             try {
-                byte[] result = valid ? request(key, token(device), data) : null;
+                Integer mtu = serverMtus.get(device);
+                byte[] result = valid ? requestWithMtu(key, token(device), data, mtu == null ? 23 : mtu) : null;
                 if (result != null && owner == null) {
                     owner = device;
                     advertiser.stopAdvertising(advertise);
@@ -201,9 +219,36 @@ public final class FoctetBle {
                         write = c;
                     }
                 }
-                state(key, read != null && write != null ? 0 : 6);
+                if (read == null || write == null) { state(key, 6); return; }
+                // Finish discovery before issuing another ATT procedure. Only the
+                // callback's result is evidence of the negotiated connection MTU.
+                synchronized (FoctetBle.this) {
+                    if (stopped) return;
+                    try {
+                        highPriority = gatt.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_HIGH);
+                    } catch (SecurityException denied) { throw denied; }
+                    catch (RuntimeException unsupported) { highPriority = false; }
+                    negotiating = true;
+                    boolean requested;
+                    try { requested = gatt.requestMtu(247); }
+                    catch (SecurityException denied) { throw denied; }
+                    catch (RuntimeException unsupported) { requested = false; }
+                    if (!requested) {
+                        negotiating = false;
+                        capacity(key, clientMtu, true);
+                    }
+                }
             } catch (SecurityException denied) { state(key, 1); }
             catch (RuntimeException failure) { state(key, 4); }
+        }
+        @Override public void onMtuChanged(BluetoothGatt gatt, int mtu, int status) {
+            synchronized (FoctetBle.this) {
+                if (stopped || gatt != client) return;
+                clientMtu = status == BluetoothGatt.GATT_SUCCESS ? mtu : 23;
+                boolean ready = negotiating;
+                negotiating = false;
+                capacity(key, clientMtu, ready);
+            }
         }
         public void onCharacteristicRead(BluetoothGatt g, BluetoothGattCharacteristic c, int status) {
             finish(g, c, false, status, c.getValue());
@@ -229,6 +274,7 @@ public final class FoctetBle {
     private void submit(long id, byte[] bytes) {
         synchronized (this) {
             if (stopped || operation != 0) { state(key, 4); return; }
+            if (!capacity(key, clientMtu, false)) return;
             operation = id;
             writing = bytes != null;
         }
@@ -263,6 +309,14 @@ public final class FoctetBle {
             catch (RuntimeException ignored) {}
             try { if (server != null) server.close(); }
             catch (SecurityException ignored) {}
+            catch (RuntimeException ignored) {}
+        }
+        synchronized (this) {
+            try {
+                if (client != null && highPriority) {
+                    client.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_BALANCED);
+                }
+            } catch (SecurityException ignored) {}
             catch (RuntimeException ignored) {}
         }
         try { if (client != null) client.disconnect(); }

@@ -251,6 +251,10 @@ impl BleChannel {
     pub fn max_payload_len(&self) -> usize {
         self.max
     }
+    /// Snapshot of successful GATT operations. Only available on a live central.
+    pub fn gatt_stats(&self) -> Option<GattStats> {
+        self.live.as_ref()?.wire.transport().gatt_stats()
+    }
     pub fn stats(&self) -> Option<LinkStats> {
         self.live.as_ref().map(|l| l.wire.transport().stats())
     }
