@@ -49,3 +49,10 @@ required-features = ["native"]
 name = "ble_echo"
 test = true
 required-features = ["native"]
+
+[[example]]
+name = "ble_mobile"
+path = "examples/mobile/bridge.rs"
+crate-type = ["staticlib", "cdylib"]
+test = true
+required-features = ["native"]

@@ -2,7 +2,10 @@ package org.foctet.ble;
 
 import android.bluetooth.*;
 import android.bluetooth.le.*;
+import android.content.BroadcastReceiver;
 import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
 import android.os.Build;
 import android.os.ParcelUuid;
 import java.util.Collections;
@@ -19,7 +22,16 @@ public final class FoctetBle {
     private volatile BluetoothGatt client;
     private volatile BluetoothGattServer server;
     private volatile BluetoothGattCharacteristic read, write;
-    private volatile long operation;
+    private long operation;
+    private boolean writing;
+    private boolean observingRadio;
+    private final BroadcastReceiver radio = new BroadcastReceiver() {
+        @Override public void onReceive(Context ignored, Intent intent) {
+            if (!stopped && BluetoothAdapter.ACTION_STATE_CHANGED.equals(intent.getAction())
+                    && intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, BluetoothAdapter.ERROR)
+                    != BluetoothAdapter.STATE_ON) state(key, 2);
+        }
+    };
     private volatile boolean stopped;
     private volatile BluetoothDevice owner;
 
@@ -49,9 +61,25 @@ public final class FoctetBle {
         return job;
     }
 
-    private void open(int mode, byte[] device) {
+    private void requirePermission(String permission) {
+        if (context.checkSelfPermission(permission) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            throw new SecurityException();
+        }
+    }
+
+    private void open(int mode, byte[] device) throws SecurityException {
+        if (Build.VERSION.SDK_INT >= 31) {
+            requirePermission(android.Manifest.permission.BLUETOOTH_CONNECT);
+            if (mode == 1) requirePermission(android.Manifest.permission.BLUETOOTH_SCAN);
+            if (mode == 2) requirePermission(android.Manifest.permission.BLUETOOTH_ADVERTISE);
+        }
         BluetoothManager manager = context.getSystemService(BluetoothManager.class);
         BluetoothAdapter adapter = manager == null ? null : manager.getAdapter();
+        if (mode != 0) {
+            // ACTION_STATE_CHANGED is a protected system broadcast.
+            context.registerReceiver(radio, new IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED));
+            observingRadio = true;
+        }
         if (adapter == null || !adapter.isEnabled()) { state(key, 2); return; }
         if (mode == 1) {
             scanner = adapter.getBluetoothLeScanner();
@@ -80,7 +108,10 @@ public final class FoctetBle {
 
     private final ScanCallback scan = new ScanCallback() {
         public void onScanResult(int type, ScanResult result) {
-            found(key, token(result.getDevice()), result.getRssi());
+            if (stopped) return;
+            try { found(key, token(result.getDevice()), result.getRssi()); }
+            catch (SecurityException denied) { state(key, 1); }
+            catch (RuntimeException failure) { state(key, 4); }
         }
         public void onScanFailed(int error) { state(key, 4); }
     };
@@ -89,7 +120,7 @@ public final class FoctetBle {
         public void onStartFailure(int error) { state(key, 3); }
     };
     private final BluetoothGattServerCallback local = new BluetoothGattServerCallback() {
-        public void onServiceAdded(int status, BluetoothGattService s) {
+        public synchronized void onServiceAdded(int status, BluetoothGattService s) {
             if (stopped) return;
             if (status != BluetoothGatt.GATT_SUCCESS) { state(key, 3); return; }
             try {
@@ -98,8 +129,8 @@ public final class FoctetBle {
             } catch (SecurityException denied) { state(key, 1); }
             catch (RuntimeException failure) { state(key, 4); }
         }
-        public void onConnectionStateChange(BluetoothDevice device, int status, int next) {
-            if (device.equals(owner) && next == BluetoothProfile.STATE_DISCONNECTED) state(key, 4);
+        public synchronized void onConnectionStateChange(BluetoothDevice device, int status, int next) {
+            if (!stopped && device.equals(owner) && next == BluetoothProfile.STATE_DISCONNECTED) state(key, 5);
         }
         public void onCharacteristicReadRequest(BluetoothDevice device, int id, int offset,
                                                 BluetoothGattCharacteristic characteristic) {
@@ -113,7 +144,7 @@ public final class FoctetBle {
         public void onExecuteWrite(BluetoothDevice device, int id, boolean execute) {
             respond(device, id, false, null);
         }
-        private void respond(BluetoothDevice device, int id, boolean valid, byte[] data) {
+        private synchronized void respond(BluetoothDevice device, int id, boolean valid, byte[] data) {
             if (stopped) return;
             try {
                 byte[] result = valid ? request(key, token(device), data) : null;
@@ -130,54 +161,115 @@ public final class FoctetBle {
 
     private final BluetoothGattCallback remote = new BluetoothGattCallback() {
         public void onConnectionStateChange(BluetoothGatt gatt, int status, int next) {
+            if (stopped) return;
+            if (next == BluetoothProfile.STATE_DISCONNECTED) { state(key, 5); return; }
             try {
                 if (status != BluetoothGatt.GATT_SUCCESS || next != BluetoothProfile.STATE_CONNECTED
                         || !gatt.discoverServices()) state(key, 4);
             } catch (SecurityException denied) { state(key, 1); }
+            catch (RuntimeException failure) { state(key, 4); }
+        }
+        public void onServiceChanged(BluetoothGatt gatt) {
+            if (!stopped) state(key, 6);
         }
         public void onServicesDiscovered(BluetoothGatt gatt, int status) {
-            BluetoothGattService s = gatt.getService(service);
-            if (status != BluetoothGatt.GATT_SUCCESS || s == null) { state(key, 4); return; }
-            read = s.getCharacteristic(down);
-            write = s.getCharacteristic(up);
-            state(key, read != null && write != null ? 0 : 4);
+            if (stopped) return;
+            if (status != BluetoothGatt.GATT_SUCCESS) { state(key, 4); return; }
+            try {
+                BluetoothGattService match = null;
+                for (BluetoothGattService s : gatt.getServices()) {
+                    if (!service.equals(s.getUuid())) continue;
+                    if (match != null || s.getType() != BluetoothGattService.SERVICE_TYPE_PRIMARY) {
+                        state(key, 6);
+                        return;
+                    }
+                    match = s;
+                }
+                if (match == null) { state(key, 6); return; }
+                for (BluetoothGattCharacteristic c : match.getCharacteristics()) {
+                    if (down.equals(c.getUuid())) {
+                        if (read != null || (c.getProperties() & BluetoothGattCharacteristic.PROPERTY_READ) == 0) {
+                            state(key, 6);
+                            return;
+                        }
+                        read = c;
+                    } else if (up.equals(c.getUuid())) {
+                        if (write != null || (c.getProperties() & BluetoothGattCharacteristic.PROPERTY_WRITE) == 0) {
+                            state(key, 6);
+                            return;
+                        }
+                        write = c;
+                    }
+                }
+                state(key, read != null && write != null ? 0 : 6);
+            } catch (SecurityException denied) { state(key, 1); }
+            catch (RuntimeException failure) { state(key, 4); }
         }
         public void onCharacteristicRead(BluetoothGatt g, BluetoothGattCharacteristic c, int status) {
-            finish(c == read, status, c.getValue());
+            finish(g, c, false, status, c.getValue());
         }
         public void onCharacteristicRead(BluetoothGatt g, BluetoothGattCharacteristic c, byte[] value, int status) {
-            finish(c == read, status, value);
+            finish(g, c, false, status, value);
         }
         public void onCharacteristicWrite(BluetoothGatt g, BluetoothGattCharacteristic c, int status) {
-            finish(c == write, status, new byte[0]);
-        }
-        private void finish(boolean expected, int status, byte[] value) {
-            long id = operation;
-            operation = 0;
-            if (expected && status == BluetoothGatt.GATT_SUCCESS && value != null) complete(key, id, value);
-            else state(key, 4);
+            finish(g, c, true, status, new byte[0]);
         }
     };
 
-    private void submit(long id, byte[] bytes) {
-        operation = id;
-        boolean accepted;
-        if (bytes == null) accepted = client.readCharacteristic(read);
-        else if (Build.VERSION.SDK_INT >= 33) {
-            accepted = client.writeCharacteristic(write, bytes, BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT)
-                    == BluetoothStatusCodes.SUCCESS;
-        } else {
-            write.setWriteType(BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT);
-            accepted = write.setValue(bytes) && client.writeCharacteristic(write);
-        }
-        if (!accepted) state(key, 4);
+    private synchronized void finish(BluetoothGatt g, BluetoothGattCharacteristic c,
+                                     boolean isWrite, int status, byte[] value) {
+        if (stopped || operation == 0 || g != client) return;
+        long id = operation;
+        operation = 0;
+        if (writing == isWrite && c == (isWrite ? write : read)
+                && status == BluetoothGatt.GATT_SUCCESS && value != null) complete(key, id, value);
+        else state(key, 4);
     }
 
+    private void submit(long id, byte[] bytes) {
+        synchronized (this) {
+            if (stopped || operation != 0) { state(key, 4); return; }
+            operation = id;
+            writing = bytes != null;
+        }
+        try {
+            boolean accepted;
+            if (bytes == null) accepted = client.readCharacteristic(read);
+            else if (Build.VERSION.SDK_INT >= 33) {
+                accepted = client.writeCharacteristic(write, bytes, BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT)
+                        == BluetoothStatusCodes.SUCCESS;
+            } else {
+                write.setWriteType(BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT);
+                accepted = write.setValue(bytes) && client.writeCharacteristic(write);
+            }
+            if (!accepted) state(key, 4);
+        } catch (SecurityException denied) { state(key, 1); }
+        catch (RuntimeException failure) { state(key, 4); }
+    }
+
+    // A revoked permission may prevent one cleanup call. Still release all other resources.
     private void stop() {
         stopped = true;
-        try { if (scanner != null) scanner.stopScan(scan); } catch (RuntimeException ignored) {}
-        try { if (advertiser != null) advertiser.stopAdvertising(advertise); } catch (RuntimeException ignored) {}
-        try { if (server != null) server.close(); } catch (RuntimeException ignored) {}
-        try { if (client != null) client.disconnect(); } finally { if (client != null) client.close(); }
+        try { if (scanner != null) scanner.stopScan(scan); }
+        catch (SecurityException ignored) {}
+        catch (RuntimeException ignored) {}
+        try { if (observingRadio) context.unregisterReceiver(radio); }
+        catch (SecurityException ignored) {}
+        catch (RuntimeException ignored) {}
+        // Drain a final sendResponse before retiring the GATT server.
+        synchronized (local) {
+            try { if (advertiser != null) advertiser.stopAdvertising(advertise); }
+            catch (SecurityException ignored) {}
+            catch (RuntimeException ignored) {}
+            try { if (server != null) server.close(); }
+            catch (SecurityException ignored) {}
+            catch (RuntimeException ignored) {}
+        }
+        try { if (client != null) client.disconnect(); }
+        catch (SecurityException ignored) {}
+        catch (RuntimeException ignored) {}
+        try { if (client != null) client.close(); }
+        catch (SecurityException ignored) {}
+        catch (RuntimeException ignored) {}
     }
 }

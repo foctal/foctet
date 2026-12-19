@@ -6,7 +6,7 @@ use crate::{
 };
 use BleError::InvalidFragment;
 use async_channel::{Receiver, Sender, bounded};
-use foctet_transport::{HandshakePermit, MessageTransport};
+use foctet_transport::MessageTransport;
 use std::sync::{
     OnceLock,
     atomic::{AtomicBool, AtomicUsize, Ordering},
@@ -136,7 +136,6 @@ pub(crate) async fn start(
     driver: Driver,
     limits: Limits,
     window: Option<Window>,
-    permit: Option<(HandshakePermit, Arc<HandshakePermit>)>,
 ) -> Result<BleMessageTransport, BleError> {
     let started = Instant::now();
     let (incoming, inbox) = bounded(4);
@@ -159,7 +158,6 @@ pub(crate) async fn start(
     std::thread::Builder::new()
         .name("foctet-ble-link".into())
         .spawn(move || {
-            let _permit = permit;
             let failure = link.driver.failure.clone();
             let on_disconnect = if window.is_some() {
                 BleError::Timeout(Phase::Discovery)

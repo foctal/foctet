@@ -26,8 +26,29 @@ jobs:
         run: |
           sdkmanager "platforms;android-35"
           javac -cp "$ANDROID_HOME/platforms/android-35/android.jar" -d "$RUNNER_TEMP/ble" foctet-ble/android/FoctetBle.java
-      - name: Build BLE library
-        run: cargo build -p foctet-ble --features native --target ${{ matrix.target }} --locked
+          bin="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          echo "CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER=$bin/aarch64-linux-android23-clang" >> "$GITHUB_ENV"
+      - name: Link the device verification library
+        env:
+          IPHONEOS_DEPLOYMENT_TARGET: '16.0'
+        run: cargo build -p foctet-ble --features native --example ble_mobile --target ${{ matrix.target }} --locked
+      - name: Check Android JNI exports
+        if: runner.os == 'Linux'
+        run: |
+          bin="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          "$bin/llvm-nm" -D --defined-only target/aarch64-linux-android/debug/examples/libble_mobile.so > "$RUNNER_TEMP/exports"
+          for method in install state found complete request; do
+            grep -q " Java_org_foctet_ble_FoctetBle_${method}$" "$RUNNER_TEMP/exports"
+          done
+          for method in pin status start cancel; do
+            grep -q " Java_org_foctet_ble_demo_MainActivity_${method}$" "$RUNNER_TEMP/exports"
+          done
+      - name: Check iOS host bindings
+        if: runner.os == 'macOS'
+        run: |
+          app=foctet-ble/examples/mobile/ios
+          xcrun --sdk iphoneos swiftc -typecheck -parse-as-library -target arm64-apple-ios16.0 \
+            -sdk "$(xcrun --sdk iphoneos --show-sdk-path)" -import-objc-header "$app/Bridge.h" "$app/BLECheck.swift"
   baseline:
     name: BLE Rust 1.88
     runs-on: ubuntu-latest

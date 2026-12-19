@@ -114,6 +114,7 @@ impl Backend for Radio {
 }
 #[cfg(test)]
 struct Pause {
+    opcode: u8,
     number: u32,
     after: bool,
     reached: async_channel::Sender<()>,
@@ -125,11 +126,9 @@ impl Air {
         let Operation::Write(bytes) = op else {
             return None;
         };
-        if bytes.first() != Some(&0x12) {
-            return None;
-        }
         let mut lock = self.pause.lock().unwrap();
-        if bytes[1..5] == lock.as_ref()?.number.to_be_bytes() {
+        let pause = lock.as_ref()?;
+        if bytes.first() == Some(&pause.opcode) && bytes[1..5] == pause.number.to_be_bytes() {
             lock.take()
         } else {
             None
@@ -184,6 +183,7 @@ mod tests {
                     x.rotation_due();
                     let (reached, rx) = async_channel::bounded(1);
                     *air.pause.lock().unwrap() = Some(Pause {
+                        opcode: 0x12,
                         number,
                         after,
                         reached,
@@ -206,6 +206,46 @@ mod tests {
                 }
             }
         })
+    }
+
+    #[test]
+    fn cancelled_down_advance_during_rekey_never_delivers_unacknowledged_data() {
+        future::block_on(async {
+            let limits = Limits::new(247, 244, 244).unwrap();
+            // Rotate once to give the peripheral the next rekey turn.
+            for number in [3, 4, 5] {
+                for after in [false, true] {
+                    let air = Arc::new(Air::default());
+                    let a = BleAdapter::new(Radio(air.clone(), limits));
+                    let b = BleAdapter::new(Radio(air.clone(), limits));
+                    let (x, y) =
+                        connect(&a, &b, auth(1, 2, "down"), auth(2, 1, "down"), limits).await;
+                    let (mut x, mut y) = (x.unwrap(), y.unwrap());
+                    x.rotation_due();
+                    x.send(b"turn").await.unwrap();
+                    assert_eq!(y.recv().await.unwrap(), b"turn");
+                    y.rotation_due();
+                    let (reached, rx) = async_channel::bounded(1);
+                    *air.pause.lock().unwrap() = Some(Pause {
+                        opcode: 0x13,
+                        number,
+                        after,
+                        reached,
+                    });
+                    let (received, sent) = future::zip(
+                        future::or(x.recv(), async {
+                            rx.recv().await.unwrap();
+                            Err(BleError::Cancelled)
+                        }),
+                        y.send(b"down"),
+                    )
+                    .await;
+                    assert_eq!(received, Err(BleError::Cancelled));
+                    assert_eq!(x.recv().await, Err(BleError::Closed));
+                    assert_eq!(sent.is_ok(), number == 5 && after);
+                }
+            }
+        });
     }
 
     #[test]

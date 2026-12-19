@@ -185,29 +185,45 @@ async fn client(
     });
     let up = characteristic(&service, profile::UP).await?;
     let down = characteristic(&service, profile::DOWN).await?;
+    if !up
+        .CharacteristicProperties()?
+        .contains(GattCharacteristicProperties::Write)
+        || !down
+            .CharacteristicProperties()?
+            .contains(GattCharacteristicProperties::Read)
+    {
+        return Err(BleError::UnsupportedProfile);
+    }
     port.ready(caps)?;
     while let Some(cmd) = port.next().await {
-        let value = match cmd.operation() {
-            Operation::Read => {
-                let read = down
-                    .ReadValueWithCacheModeAsync(BluetoothCacheMode::Uncached)?
-                    .await?;
-                if read.Status()? != GattCommunicationStatus::Success {
-                    return Err(BleError::Transport);
+        let result: Result<_, BleError> = async {
+            let value = match cmd.operation() {
+                Operation::Read => {
+                    let read = down
+                        .ReadValueWithCacheModeAsync(BluetoothCacheMode::Uncached)?
+                        .await?;
+                    if read.Status()? != GattCommunicationStatus::Success {
+                        return Err(BleError::Transport);
+                    }
+                    bytes(read.Value()?)?
                 }
-                bytes(read.Value()?)?
-            }
-            Operation::Write(data) => {
-                let status = up
-                    .WriteValueWithOptionAsync(&buffer(data)?, GattWriteOption::WriteWithResponse)?
-                    .await?;
-                if status != GattCommunicationStatus::Success {
-                    return Err(BleError::Transport);
+                Operation::Write(data) => {
+                    let status = up
+                        .WriteValueWithOptionAsync(
+                            &buffer(data)?,
+                            GattWriteOption::WriteWithResponse,
+                        )?
+                        .await?;
+                    if status != GattCommunicationStatus::Success {
+                        return Err(BleError::Transport);
+                    }
+                    vec![]
                 }
-                vec![]
-            }
-        };
-        cmd.complete(Ok(value));
+            };
+            Ok(value)
+        }
+        .await;
+        cmd.complete(result);
     }
 
     Ok(())
@@ -234,7 +250,8 @@ impl Server {
         if matches!(&op,Operation::Write(data) if profile::Setup::parse(data,false).is_ok()) {
             let _ = self.owner.set((id.clone(), session));
         }
-        if self.owner.get()?.0 != id {
+        let (owner, original) = self.owner.get()?;
+        if owner != &id || original.SessionStatus().ok()? != GattSessionStatus::Active {
             return None;
         }
         future::block_on(self.port.request(Device([1; 16]), op)).ok()

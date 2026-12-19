@@ -30,8 +30,10 @@ cargo clippy -p foctet-ble --all-targets --all-features --locked -- -D warnings
 ```
 
 The [target checks](../.github/workflows/ble-targets.yml) compile the Android
-bridge and both mobile libraries and test Rust 1.88. Record radio results
-separately using the [device procedure](ble.md#device-verification).
+bridge, link both mobile verification libraries, check JNI exports, type-check
+the Swift host and test Rust 1.88. Follow the [device procedure](ble-device-checks.md)
+for app installation and radio trials. See [hardware coverage](ble.md#hardware-coverage)
+for the combinations tested so far.
 
 ## Miri
 

@@ -106,6 +106,9 @@ impl Port {
     }
     pub fn fail(&self, error: BleError) {
         let _ = self.failure.try_send(error);
+        // Keep the first error buffered, but wake all native stop waiters
+        // even if the application is not currently polling the channel.
+        self.failure.close();
         self.commands.close();
     }
     /// OPEN reserved a requester. Stop advertising where the host allows it
@@ -118,11 +121,16 @@ impl Port {
         self.failure.closed().await
     }
     pub async fn next(&self) -> Option<Command> {
-        self.commands.recv().await.ok()
+        let command = self.commands.recv().await.ok()?;
+        // A closed async channel still yields its buffered item.
+        (!self.failure.is_closed()).then_some(command)
     }
     /// Only pass validated offset-zero requests with a proven requester.
     /// Reject commands, prepared writes, batches and blobs at the OS boundary.
     pub async fn request(&self, device: Device, op: Operation) -> Result<Vec<u8>, BleError> {
+        if self.failure.is_closed() {
+            return Err(BleError::Closed);
+        }
         if self.owner.get().is_some_and(|owner| owner != &device) {
             return Err(BleError::PeerIsolation);
         }
@@ -178,6 +186,13 @@ impl Drop for Driver {
 
 impl Driver {
     pub fn start(backend: Arc<dyn Backend>, mode: Mode) -> Result<Self, BleError> {
+        Self::start_with_lease(backend, mode, ())
+    }
+    pub fn start_with_lease(
+        backend: Arc<dyn Backend>,
+        mode: Mode,
+        lease: impl Send + 'static,
+    ) -> Result<Self, BleError> {
         static GENERATION: AtomicU64 = AtomicU64::new(1);
         let (ready, ready_rx) = bounded(1);
         let (found, found_rx) = bounded(16);
@@ -202,6 +217,9 @@ impl Driver {
             .spawn(move || {
                 let result = backend.run(mode, port.clone());
                 port.fail(result.err().unwrap_or(BleError::Closed));
+                // Do not admit the next publication before native teardown,
+                // including cancellation while waiting for readiness or OPEN.
+                drop(lease);
                 drop(retire);
             })
             .map_err(|_| BleError::Transport)?;
@@ -241,9 +259,21 @@ impl Driver {
         self.commands
             .try_send(Command { id, op, reply })
             .map_err(|_| self.error())?;
-        timed(Phase::Progress, 5, async {
-            rx.recv().await.map_err(|_| self.error())?
-        })
+        timed(
+            Phase::Progress,
+            5,
+            future::or(
+                async { Err(self.failure.recv().await.unwrap_or(BleError::Closed)) },
+                async {
+                    let result = rx.recv().await.map_err(|_| self.error())?;
+                    // The radio can fail between polling the two queues.
+                    if self.failure.is_closed() {
+                        return Err(self.error());
+                    }
+                    result
+                },
+            ),
+        )
         .await
     }
     pub async fn read(&self) -> Result<Vec<u8>, BleError> {
@@ -282,6 +312,10 @@ pub(crate) struct Window {
 }
 
 impl Window {
+    #[cfg(test)]
+    pub fn expire_for_test(&mut self) {
+        self.expiry = Instant::now();
+    }
     // Driver failure also closes the stop channel. Only a deadline or an
     // explicit stop ends discovery without reporting the driver's error.
     pub fn discovery_ended(&self) -> bool {
@@ -291,8 +325,10 @@ impl Window {
         Instant::now() < self.expiry && !self.stop.is_closed()
     }
     pub fn stop(&self) -> bool {
-        self.disarm.close();
-        self.active() && self.stop.close()
+        // A late caller can disarm the deadline before its task wakes.
+        // Always stop the driver, including when the hint has expired.
+        let first = self.disarm.close();
+        self.stop.close() && first && Instant::now() < self.expiry
     }
     pub fn reserve(self) -> Result<(), BleError> {
         if !self.disarm.close() || !self.active() {

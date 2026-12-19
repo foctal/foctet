@@ -55,6 +55,7 @@ pub(crate) fn preface((open, accept): (Setup, Setup), protocol: &str) -> Vec<u8>
 fn error(err: MessageChannelError<BleError>) -> BleError {
     match err {
         MessageChannelError::Core(_) => BleError::Authentication,
+        MessageChannelError::Transport(BleError::Closed) => BleError::Disconnected,
         MessageChannelError::Transport(e) => e,
     }
 }

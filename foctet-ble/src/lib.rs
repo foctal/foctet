@@ -65,6 +65,9 @@ pub enum BleError {
     Transport,
     #[error("BLE operation cancelled")]
     Cancelled,
+    /// The link ended without completing the encrypted close exchange.
+    #[error("BLE link disconnected unexpectedly")]
+    Disconnected,
     #[error("BLE channel closed")]
     Closed,
 }
@@ -211,16 +214,16 @@ impl BleAdapter {
     }
     pub async fn listen(&self, config: ListenConfig) -> Result<BleListener, BleError> {
         let permit = self.0.listener.acquire().map_err(|_| BleError::Admission)?;
-        let (driver, limits) = self.start(Mode::Publish).await?;
-        let window = driver.window(config.0)?;
-        Ok(BleListener {
+        let mut listener = BleListener {
             adapter: self.clone(),
-            pending: Some((driver, limits, window)),
+            pending: None,
             active: None,
             config,
             slot: HandshakeConcurrencyLimiter::new(1),
             permit: Arc::new(permit),
-        })
+        };
+        listener.pending = Some(listener.publish().await?);
+        Ok(listener)
     }
     /// Consumes the hint and stops that scan before opening the connection.
     pub async fn connect(
@@ -233,8 +236,11 @@ impl BleAdapter {
             return Err(BleError::StaleConnection);
         }
         let transport = timed(Phase::Setup, 10, async {
+            // Closing the scan queue only requests cancellation. Wait until
+            // the OS registration has been released before reusing the radio.
+            let _ = peer.retired.recv().await;
             let (driver, limits) = self.start(Mode::Connect(peer.device)).await?;
-            transport::start(driver, limits.intersect(config.limits), None, None).await
+            transport::start(driver, limits.intersect(config.limits), None).await
         })
         .await?;
         self.authenticate(transport, auth, true).await
@@ -263,6 +269,7 @@ impl BleAdapter {
 /// A scan-local routing hint. The address is intentionally opaque.
 pub struct BlePeerHint {
     owner: Weak<Adapter>,
+    retired: async_channel::Receiver<()>,
     device: Device,
     window: backend::Window,
     rssi: i16,
@@ -308,6 +315,7 @@ impl BleScan {
                 self.seen.push(device);
                 return Ok(Some(BlePeerHint {
                     owner: self.owner.clone(),
+                    retired: self.driver.retired.clone(),
                     window: self.window.clone(),
                     device,
                     rssi,
@@ -330,27 +338,30 @@ pub struct BleListener {
     permit: Arc<foctet_transport::HandshakePermit>,
 }
 impl BleListener {
+    async fn publish(&self) -> Result<(Driver, Limits, backend::Window), BleError> {
+        let slot = self.slot.acquire().map_err(|_| BleError::Admission)?;
+        let driver = Driver::start_with_lease(
+            self.adapter.0.backend.clone(),
+            Mode::Publish,
+            (slot, self.permit.clone()),
+        )?;
+        let caps = driver.capabilities().await?;
+        caps.check(Mode::Publish)?;
+        let window = driver.window(self.config.0)?;
+        Ok((driver, caps.limits, window))
+    }
+
     pub async fn accept(
         &mut self,
         auth: PinnedBleAuth,
         config: BleConfig,
     ) -> Result<BleChannel, BleError> {
-        let permit = self.slot.acquire().map_err(|_| BleError::Admission)?;
         let (driver, limits, window) = match self.pending.take() {
             Some(pending) => pending,
-            None => {
-                let (driver, limits) = self.adapter.start(Mode::Publish).await?;
-                let window = driver.window(self.config.0)?;
-                (driver, limits, window)
-            }
+            None => self.publish().await?,
         };
-        let transport = transport::start(
-            driver,
-            limits.intersect(config.limits),
-            Some(window),
-            Some((permit, self.permit.clone())),
-        )
-        .await?;
+        let transport =
+            transport::start(driver, limits.intersect(config.limits), Some(window)).await?;
         self.active = Some(transport.shutdown_handle());
         self.adapter.authenticate(transport, auth, false).await
     }

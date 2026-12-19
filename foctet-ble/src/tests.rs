@@ -464,3 +464,187 @@ fn scan_reports_driver_failure_instead_of_empty_discovery() {
         assert!(matches!(scan.next().await, Err(BleError::RadioUnavailable)));
     });
 }
+
+#[test]
+fn abrupt_disconnect_is_not_an_authenticated_close() {
+    future::block_on(async {
+        let (central, mut peripheral) = connected(Default::default()).await;
+        drop(central);
+        assert_eq!(peripheral.recv().await, Err(BleError::Disconnected));
+        assert_eq!(peripheral.recv().await, Err(BleError::Closed));
+    });
+}
+
+#[test]
+fn both_close_directions_and_simultaneous_close() {
+    future::block_on(async {
+        for limit in [20, 244] {
+            let limits = Limits::new(247, limit, limit).unwrap();
+            let (mut central, peripheral) = connected(limits).await;
+            let (sent, received) = future::zip(peripheral.close(), central.recv()).await;
+            sent.unwrap();
+            assert_eq!(received, Err(BleError::Closed));
+            let (central, peripheral) = connected(limits).await;
+            let (left, right) = future::zip(central.close(), peripheral.close()).await;
+            left.unwrap();
+            right.unwrap();
+        }
+    });
+}
+
+#[test]
+fn expired_scan_stops_even_if_the_deadline_task_has_not_run() {
+    future::block_on(async {
+        let adapter = BleAdapter::new(Trial(Default::default()));
+        let mut scan = adapter.scan(Default::default()).await.unwrap();
+        scan.window.expire_for_test();
+        scan.window.stop();
+        assert!(scan.driver.failure.is_closed());
+    });
+}
+
+#[test]
+fn connect_waits_for_native_scan_teardown() {
+    struct Barrier {
+        release: async_channel::Receiver<()>,
+        stopping: async_channel::Sender<()>,
+    }
+    impl Backend for Barrier {
+        fn run(&self, mode: Mode, port: backend::Port) -> Result<(), BleError> {
+            match mode {
+                Mode::Scan => {
+                    port.ready(Default::default())?;
+                    port.discovered(Device([1; 16]), -40);
+                    future::block_on(port.stopped());
+                    let _ = self.stopping.try_send(());
+                    let _ = self.release.recv_blocking();
+                    Ok(())
+                }
+                Mode::Connect(_) if !self.release.is_closed() => Err(BleError::Transport),
+                _ => Err(BleError::Permission),
+            }
+        }
+    }
+    future::block_on(async {
+        let (release, gate) = async_channel::bounded(1);
+        let (stopping, stopped) = async_channel::bounded(1);
+        let adapter = BleAdapter::new(Barrier {
+            release: gate,
+            stopping,
+        });
+        let mut scan = adapter.scan(Default::default()).await.unwrap();
+        let hint = scan.next().await.unwrap().unwrap();
+        let mut connect =
+            std::pin::pin!(adapter.connect(hint, auth(1, 2, "test"), Default::default()));
+        assert!(future::poll_once(&mut connect).await.is_none());
+        stopped.recv().await.unwrap();
+        let early = future::or(async { Some(connect.as_mut().await) }, async {
+            Delay::new(Duration::from_millis(50)).await;
+            None
+        })
+        .await;
+        release.close();
+        assert!(early.is_none());
+        assert!(matches!(connect.await, Err(BleError::Permission)));
+    });
+}
+
+#[test]
+fn driver_failure_retires_idle_native_jobs_and_rejects_late_requests() {
+    struct Job(async_channel::Sender<backend::Port>);
+    impl Backend for Job {
+        fn run(&self, _: Mode, port: backend::Port) -> Result<(), BleError> {
+            port.ready(Default::default())?;
+            self.0.try_send(port.clone()).unwrap();
+            future::block_on(port.stopped());
+            Ok(())
+        }
+    }
+    future::block_on(async {
+        let (send, rx) = async_channel::bounded(1);
+        let driver = Driver::start(Arc::new(Job(send)), Mode::Scan).unwrap();
+        driver.capabilities().await.unwrap();
+        let port = rx.recv().await.unwrap();
+        port.fail(BleError::Permission);
+        assert!(future::poll_once(port.stopped()).await.is_some());
+        port.fail(BleError::Transport);
+        assert_eq!(driver.error(), BleError::Permission);
+        assert_eq!(
+            port.request(Device([0; 16]), backend::Operation::Read)
+                .await,
+            Err(BleError::Closed)
+        );
+        assert!(driver.requests.is_empty());
+    });
+}
+
+#[test]
+fn radio_failure_interrupts_an_outstanding_gatt_operation() {
+    struct Held;
+    impl Backend for Held {
+        fn run(&self, _: Mode, port: backend::Port) -> Result<(), BleError> {
+            port.ready(Default::default())?;
+            let command = future::block_on(port.next()).unwrap();
+            port.fail(BleError::RadioUnavailable);
+            // Model a completion already queued on a native dispatcher.
+            command.complete(Ok(vec![1]));
+            Ok(())
+        }
+    }
+    future::block_on(async {
+        let driver = Driver::start(Arc::new(Held), Mode::Connect(Device([1; 16]))).unwrap();
+        driver.capabilities().await.unwrap();
+        assert_eq!(driver.read().await, Err(BleError::RadioUnavailable));
+    });
+}
+
+#[test]
+fn dropping_idle_listener_keeps_admission_until_unpublished() {
+    struct Unpublish(async_channel::Receiver<()>, async_channel::Sender<()>);
+    impl Backend for Unpublish {
+        fn run(&self, _: Mode, port: backend::Port) -> Result<(), BleError> {
+            port.ready(BleCapabilities {
+                peer_isolation: Support::Available,
+                ..Default::default()
+            })?;
+            future::block_on(port.stopped());
+            let _ = self.1.try_send(());
+            let _ = self.0.recv_blocking();
+            Ok(())
+        }
+    }
+    future::block_on(async {
+        let (release, wait) = async_channel::bounded(1);
+        let (stopping, stopped) = async_channel::bounded(1);
+        let adapter = BleAdapter::new(Unpublish(wait, stopping));
+        let listener = adapter.listen(Default::default()).await.unwrap();
+        let retired = listener.pending.as_ref().unwrap().0.retired.clone();
+        listener.close();
+        stopped.recv().await.unwrap();
+        let second = adapter.listen(Default::default()).await;
+        release.close();
+        assert!(matches!(second, Err(BleError::Admission)));
+        let _ = retired.recv().await;
+        adapter.listen(Default::default()).await.unwrap().close();
+    });
+}
+
+#[test]
+fn stopped_driver_never_submits_a_queued_write() {
+    struct Queue(async_channel::Sender<backend::Port>);
+    impl Backend for Queue {
+        fn run(&self, _: Mode, port: backend::Port) -> Result<(), BleError> {
+            self.0.try_send(port.clone()).unwrap();
+            future::block_on(port.stopped());
+            Ok(())
+        }
+    }
+    future::block_on(async {
+        let (tx, rx) = async_channel::bounded(1);
+        let driver = Driver::start(Arc::new(Queue(tx)), Mode::Connect(Device([1; 16]))).unwrap();
+        let port = rx.recv().await.unwrap();
+        assert!(future::poll_once(driver.write(vec![1])).await.is_none());
+        drop(driver);
+        assert!(port.next().await.is_none());
+    });
+}

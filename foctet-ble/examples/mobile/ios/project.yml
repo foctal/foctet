@@ -1,0 +1,17 @@
+name: BLECheck
+targets:
+  BLECheck:
+    type: application
+    platform: iOS
+    deploymentTarget: "16.0"
+    sources: [BLECheck.swift, Bridge.h]
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: org.foctet.ble.demo
+      GENERATE_INFOPLIST_FILE: YES
+      INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription: "Exchange test messages with a device you verify."
+      INFOPLIST_KEY_UILaunchScreen_Generation: YES
+      INFOPLIST_KEY_UISupportedInterfaceOrientations: "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
+      INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+      SWIFT_VERSION: '5.0'
+      SWIFT_OBJC_BRIDGING_HEADER: Bridge.h
+      OTHER_LDFLAGS: '$(inherited) "$(SRCROOT)/../../../../target/aarch64-apple-ios/debug/examples/libble_mobile.a" -framework CoreBluetooth -framework Security'

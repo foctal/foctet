@@ -170,37 +170,47 @@ async fn client(
     port: &Port,
     caps: BleCapabilities,
 ) -> Result<(), BleError> {
+    let mut matched = None;
     for service in device.services().await? {
-        if service.uuid().await? != uuid(profile::SERVICE) {
-            continue;
-        }
-        let (mut up, mut down) = (None, None);
-        for ch in service.characteristics().await? {
-            let id = ch.uuid().await?;
-            if id == uuid(profile::UP) && ch.flags().await?.write {
-                up = Some(ch);
-            } else if id == uuid(profile::DOWN) && ch.flags().await?.read {
-                down = Some(ch);
+        if service.uuid().await? == uuid(profile::SERVICE) {
+            if matched.is_some() || !service.primary().await? {
+                return Err(BleError::UnsupportedProfile);
             }
+            matched = Some(service);
         }
-        let (Some(up), Some(down)) = (up, down) else {
-            return Err(BleError::UnsupportedProfile);
-        };
-        port.ready(caps)?;
-        let write = remote::CharacteristicWriteRequest {
-            op_type: WriteOp::Request,
-            ..Default::default()
-        };
-        while let Some(command) = port.next().await {
-            let result = match command.operation() {
-                Operation::Read => down.read().await,
-                Operation::Write(bytes) => up.write_ext(bytes, &write).await.map(|_| vec![]),
-            };
-            command.complete(result.map_err(Into::into));
-        }
-        return Ok(());
     }
-    Err(BleError::UnsupportedProfile)
+    let service = matched.ok_or(BleError::UnsupportedProfile)?;
+    let (mut up, mut down) = (None, None);
+    for ch in service.characteristics().await? {
+        let id = ch.uuid().await?;
+        if id == uuid(profile::UP) {
+            if up.is_some() || !ch.flags().await?.write {
+                return Err(BleError::UnsupportedProfile);
+            }
+            up = Some(ch);
+        } else if id == uuid(profile::DOWN) {
+            if down.is_some() || !ch.flags().await?.read {
+                return Err(BleError::UnsupportedProfile);
+            }
+            down = Some(ch);
+        }
+    }
+    let (Some(up), Some(down)) = (up, down) else {
+        return Err(BleError::UnsupportedProfile);
+    };
+    port.ready(caps)?;
+    let write = remote::CharacteristicWriteRequest {
+        op_type: WriteOp::Request,
+        ..Default::default()
+    };
+    while let Some(command) = port.next().await {
+        let result = match command.operation() {
+            Operation::Read => down.read().await,
+            Operation::Write(bytes) => up.write_ext(bytes, &write).await.map(|_| vec![]),
+        };
+        command.complete(result.map_err(Into::into));
+    }
+    Ok(())
 }
 
 async fn publish(

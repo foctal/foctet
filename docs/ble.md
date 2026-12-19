@@ -6,10 +6,8 @@ Either peer can send the next message. A live authenticated link qualifies as
 a direct path. The application selects a bearer and coordinates complementary
 roles. Discovery never opens an IP connection or invokes a relay or mailbox.
 
-**Hardware status**. The profile is provisional. The [device verification
-matrix](#device-verification) records individual smoke tests. Full acceptance
-testing remains open. A successful probe establishes local API access only.
-Verify each role on the intended devices.
+The profile is provisional. A successful probe establishes local API access
+only. [Verify both roles](#device-verification) on the intended devices.
 
 ## Integration
 
@@ -36,6 +34,8 @@ is no browser backend.
    reserved service to the accepted channel. Dropping an idle listener stops
    publication. Explicit listener close revokes an active connection too.
    Wait for the previous channel to retire before another accept.
+   A new publication returns `BleError::Admission` while the native driver
+   is still withdrawing the previous service.
 4. Check `peer()` against application authorization policy. Use `send` and
    `recv`, or the `foctet_transport::SecureChannel` methods. One operation
    owns the session at a time. Design explicit turns, especially around key
@@ -44,7 +44,10 @@ is no browser backend.
 5. `max_payload_len()` currently returns 4,057. Oversize input is rejected
    before sealing. An empty payload is valid. `close()` waits up to two
    seconds for CLOSED or mutual CLOSE. A receiver answers CLOSE and returns
-   `BleError::Closed`. On failure reconnect with a fresh scan, attempt ID
+   `BleError::Closed`. An unexpected link loss during a secure operation
+   returns `BleError::Disconnected` or a more specific failure. Subsequent
+   calls on a terminal channel return `Closed`. Record the first error.
+   On failure reconnect with a fresh scan, attempt ID
    and handshake. Never replay an uncertain send automatically.
 
 A completed send means that the remote link acknowledged the last fragment.
@@ -172,7 +175,7 @@ RSSI offers no proof of proximity. An active relay can extend radio range.
 
 ## Device verification
 
-Run the probe with no argument, then try each role independently.
+Check local access, scanning and service registration separately.
 
 ```sh
 cargo run -p foctet-ble --features native --example ble_probe --locked
@@ -180,54 +183,22 @@ cargo run -p foctet-ble --features native --example ble_probe --locked -- scan
 cargo run -p foctet-ble --features native --example ble_probe --locked -- publish
 ```
 
-With Wi-Fi and cellular data disabled, run the following on separate hosts.
-Use new paths on every run. Each process writes only its ephemeral 32-byte
-public pin. Exchange these files using a trusted out-of-band method. Enter
-the verified remote file path at each prompt, peripheral first.
+Follow the [device checks](ble-device-checks.md) to run the desktop, iOS
+and Android examples. They share a pinned echo protocol. A basic run checks
+authentication, exact echoes of 0, 1,024 and 4,057 bytes, and orderly close.
+The extended workload adds segmented 4 KiB and 64 KiB transfers.
 
-```sh
-cargo run -p foctet-ble --features native --example ble_echo --locked -- peripheral peripheral.pub
-cargo run -p foctet-ble --features native --example ble_echo --locked -- central central.pub
-```
+### Hardware coverage
 
-The example checks byte equality for empty, 1 KiB and maximum-size echoes.
-Append `--extended` to the central command to check segmented 4 KiB and 64 KiB
-workloads. Use the same sequence in a foreground mobile test app. Reverse the
-roles and try a second unsolicited central during an exchange. Verify that its reads
-and writes fail while the first peer can finish. Repeat with permission
-denial, radio reset, disconnect, a changed pin and a warm reconnect.
+These results describe individual foreground trials with 20-byte GATT
+values. Hardware, drivers and OS permissions can affect either role.
 
-| Central ↓ / peripheral → | macOS | Windows | Linux | iOS | Android |
-| --- | --- | --- | --- | --- | --- |
-| macOS | U | Smoke | Patched | U | U |
-| Windows | Smoke | U | U | U | U |
-| Linux | LE only | U | U | U | U |
-| iOS | U | U | U | U | U |
-| Android | U | U | U | U | U |
+| Device pair | Observed interoperability |
+| --- | --- |
+| macOS and Windows | Basic exchange in both role assignments. A watcher abort may require a fresh scan. |
+| macOS and Android | Basic exchange in both role assignments. A mismatched pin prevented delivery and cancellation stopped the transfer in each case. |
+| macOS and iOS | Device exchange reported. Coverage of each role was not recorded separately. |
+| macOS and Linux | The Linux central completed a basic exchange with an LE-only controller and USB autosuspend disabled. Stock Ubuntu 24.04 BlueZ 5.72 could advertise as a peripheral but could not accept OPEN. See [Linux requirements](#native-hosts). |
 
-U means unverified. Smoke means an over-the-air `ble_echo` run completed
-pinned authentication, byte-for-byte echoes of 0, 1,024 and 4,057 bytes,
-and orderly close. Tests used 20-byte GATT values in each direction. A separate
-network connection remained available for test control and public pin
-exchange. Offline testing and the full acceptance matrix remain open.
-
-LE only means the Linux central passed the smoke test on stock BlueZ 5.72
-with the controller temporarily restricted to LE. Dual-mode attempts
-selected BR/EDR and timed out during setup. Some fresh discovery attempts
-also timed out. Both Linux role tests ran with USB autosuspend disabled.
-
-Patched means the same smoke test passed only with a test build of BlueZ
-5.72 forwarding the actual ATT write type to D-Bus. The stock Linux
-peripheral failed at OPEN. The Foctet server required a write request
-in both runs.
-
-Some Windows central attempts ended in `RadioUnavailable` during discovery.
-The successful run followed a fresh scan. No payload was retried.
-
-Same-OS trials require two distinct devices. For each direction record
-pass, unsupported with reason, failed or unverified. Run 30 cold and
-30 warm trials, including 1 KiB, segmented 4 KiB and segmented 64 KiB
-workloads in both directions. Record OS and app build, adapter model, roles,
-limits, p50/p95 discovery and authentication times, useful bytes per second,
-failures, idle polls and reconnect time. Check exact bytes, bounded queues,
-clean teardown and zero false peer acceptance. Include failed trials.
+Other pairings, fully offline operation and sustained transfer reliability
+require separate verification.

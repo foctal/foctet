@@ -8,6 +8,7 @@ extern int fb_request(uint64_t, const uint8_t *, uint8_t *, int);
 
 @interface FoctetBLE : NSObject <CBCentralManagerDelegate, CBPeripheralDelegate, CBPeripheralManagerDelegate>
 @property uint64_t key, pending;
+@property BOOL pendingWrite;
 @property int mode;
 @property (strong) dispatch_queue_t queue;
 @property (strong) NSUUID *peer;
@@ -19,7 +20,7 @@ extern int fb_request(uint64_t, const uint8_t *, uint8_t *, int);
 @end
 
 @implementation FoctetBLE
-- (void)suspend:(NSNotification *)note { fb_state(self.key, 4); }
+- (void)suspend:(NSNotification *)note { fb_state(self.key, 7); }
 - (BOOL)powered:(CBManagerState)state {
     switch (state) {
         case CBManagerStatePoweredOn: return YES;
@@ -57,29 +58,46 @@ extern int fb_request(uint64_t, const uint8_t *, uint8_t *, int);
     fb_state(self.key, 4);
 }
 - (void)centralManager:(CBCentralManager *)central didDisconnectPeripheral:(CBPeripheral *)p error:(NSError *)error {
-    fb_state(self.key, 4);
+    fb_state(self.key, 5);
+}
+- (void)peripheral:(CBPeripheral *)p didModifyServices:(NSArray<CBService *> *)invalidated {
+    for (CBService *s in invalidated) {
+        if ([s.UUID isEqual:self.service]) { fb_state(self.key, 6); return; }
+    }
 }
 - (void)peripheral:(CBPeripheral *)p didDiscoverServices:(NSError *)error {
-    if (error || p.services.count != 1 || ![p.services.firstObject.UUID isEqual:self.service]) {
-        fb_state(self.key, 4);
-        return;
+    if (error || p != self.remote) { fb_state(self.key, 4); return; }
+    CBService *match = nil;
+    for (CBService *s in p.services) {
+        if (![s.UUID isEqual:self.service]) continue;
+        if (match || !s.isPrimary) { fb_state(self.key, 6); return; }
+        match = s;
     }
-    [p discoverCharacteristics:@[self.up, self.down] forService:p.services.firstObject];
+    if (!match) { fb_state(self.key, 6); return; }
+    [p discoverCharacteristics:@[self.up, self.down] forService:match];
 }
 - (void)peripheral:(CBPeripheral *)p didDiscoverCharacteristicsForService:(CBService *)s error:(NSError *)error {
+    if (error || p != self.remote || ![s.UUID isEqual:self.service]) { fb_state(self.key, 4); return; }
     for (CBCharacteristic *c in s.characteristics) {
-        if ([c.UUID isEqual:self.up] && (c.properties & CBCharacteristicPropertyWrite)) self.write = c;
-        if ([c.UUID isEqual:self.down] && (c.properties & CBCharacteristicPropertyRead)) self.read = c;
+        if ([c.UUID isEqual:self.up]) {
+            if (self.write || !(c.properties & CBCharacteristicPropertyWrite)) { fb_state(self.key, 6); return; }
+            self.write = c;
+        } else if ([c.UUID isEqual:self.down]) {
+            if (self.read || !(c.properties & CBCharacteristicPropertyRead)) { fb_state(self.key, 6); return; }
+            self.read = c;
+        }
     }
-    fb_state(self.key, !error && self.write && self.read ? 0 : 4);
+    fb_state(self.key, self.write && self.read ? 0 : 6);
 }
 - (void)peripheral:(CBPeripheral *)p didWriteValueForCharacteristic:(CBCharacteristic *)c error:(NSError *)error {
-    if (error || c != self.write) { fb_state(self.key, 4); return; }
+    if (!self.pending) return;
+    if (error || p != self.remote || !self.pendingWrite || c != self.write) { fb_state(self.key, 4); return; }
     fb_complete(self.key, self.pending, NULL, 0);
     self.pending = 0;
 }
 - (void)peripheral:(CBPeripheral *)p didUpdateValueForCharacteristic:(CBCharacteristic *)c error:(NSError *)error {
-    if (error || c != self.read || !c.value) { fb_state(self.key, 4); return; }
+    if (!self.pending) return;
+    if (error || p != self.remote || self.pendingWrite || c != self.read || !c.value) { fb_state(self.key, 4); return; }
     NSData *data = c.value;
     fb_complete(self.key, self.pending, data.bytes, data.length);
     self.pending = 0;
@@ -154,7 +172,9 @@ void fb_command(void *handle, uint64_t op, const uint8_t *bytes, size_t len) {
         FoctetBLE *d = (__bridge FoctetBLE *)handle;
         NSData *data = bytes ? [NSData dataWithBytes:bytes length:len] : nil;
         dispatch_async(d.queue, ^{
+            if (d.pending) { fb_state(d.key, 4); return; }
             d.pending = op;
+            d.pendingWrite = data != nil;
             if (data) [d.remote writeValue:data forCharacteristic:d.write type:CBCharacteristicWriteWithResponse];
             else [d.remote readValueForCharacteristic:d.read];
         });

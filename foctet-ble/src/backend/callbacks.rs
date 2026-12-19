@@ -82,6 +82,9 @@ impl Callbacks {
             1 => self.port.fail(BleError::Permission),
             2 => self.port.fail(BleError::RadioUnavailable),
             3 => self.port.fail(BleError::NoComplementaryRole),
+            5 => self.port.fail(BleError::Disconnected),
+            6 => self.port.fail(BleError::UnsupportedProfile),
+            7 => self.port.fail(BleError::Cancelled),
             _ => self.port.fail(BleError::Transport),
         }
     }
