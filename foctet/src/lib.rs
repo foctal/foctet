@@ -13,6 +13,9 @@
 //! packaging.
 
 pub use foctet_archive as archive;
+/// Experimental pinned BLE message channels.
+#[cfg(all(feature = "ble", not(target_arch = "wasm32")))]
+pub use foctet_ble as ble;
 pub use foctet_core as core;
 #[cfg(feature = "transport")]
 pub use foctet_transport as transport;

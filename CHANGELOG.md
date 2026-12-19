@@ -2,6 +2,10 @@
 
 ## [0.8.0]
 
+- Add experimental `foctet-ble` and the opt-in native `foctet::ble` facade.
+  The provisional GATT profile carries pinned Draft v0 messages. See
+  [BLE setup and hardware status](docs/ble.md) before enabling a role.
+  Linux builds with all features now require pkg-config and libdbus development files.
 - Update the native adapters to Quion 0.3.1, muxtls 0.5, webtrans 0.7 and
   websock 0.7. Applications passing backend connections, streams or
   configuration into Foctet must use matching crate versions. Quion can adopt

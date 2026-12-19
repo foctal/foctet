@@ -16,6 +16,23 @@ advisories weekly.
 The manually triggered [release rehearsal](../.github/workflows/release-rehearsal.yml)
 adds API compatibility, packaging, WASM, and interoperability checks.
 
+## BLE
+
+Linux native and workspace all-feature builds need `pkg-config` and
+`libdbus-1-dev`. Use both feature sets to check the isolated codec and the
+native bindings. The tests use signed sessions over an in-memory ATT driver.
+
+```bash
+cargo test -p foctet-ble --no-default-features --locked
+cargo test -p foctet-ble --all-features --locked
+cargo check -p foctet --features ble --locked
+cargo clippy -p foctet-ble --all-targets --all-features --locked -- -D warnings
+```
+
+The [target checks](../.github/workflows/ble-targets.yml) compile the Android
+bridge and both mobile libraries and test Rust 1.88. Record radio results
+separately using the [device procedure](ble.md#device-verification).
+
 ## Miri
 
 Miri interprets `foctet-core` to catch memory-safety and undefined-behaviour

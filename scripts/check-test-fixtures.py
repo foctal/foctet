@@ -9,6 +9,7 @@ for crate, filename in (
     ("foctet", "handshake-v0.json"),
     ("foctet", "negative-v0.json"),
     ("foctet", "rekey-v0.json"),
+    ("foctet-ble", "ble-v1.json"),
     ("foctet-archive", "recovery-stream-v1.json"),
     ("foctet-storage-wire", "storage-text-v1.json"),
 ):

@@ -1,0 +1,42 @@
+name: BLE target checks
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  mobile:
+    name: BLE mobile build (${{ matrix.target }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        include:
+          - os: macos-latest
+            target: aarch64-apple-ios
+          - os: ubuntu-latest
+            target: aarch64-linux-android
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+      - name: Install Rust target
+        run: rustup target add ${{ matrix.target }}
+      - name: Compile Android host bridge
+        if: runner.os == 'Linux'
+        run: |
+          sdkmanager "platforms;android-35"
+          javac -cp "$ANDROID_HOME/platforms/android-35/android.jar" -d "$RUNNER_TEMP/ble" foctet-ble/android/FoctetBle.java
+      - name: Build BLE library
+        run: cargo build -p foctet-ble --features native --target ${{ matrix.target }} --locked
+  baseline:
+    name: BLE Rust 1.88
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+      - name: Install BlueZ build dependencies and toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libdbus-1-dev pkg-config
+          rustup toolchain install 1.88.0 --profile minimal
+      - name: Test BLE on the minimum toolchain
+        run: cargo +1.88.0 test -p foctet-ble --all-features --locked

@@ -1,0 +1,51 @@
+[package]
+name = "foctet-ble"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Experimental pinned Foctet message channels over Bluetooth Low Energy"
+readme = "../docs/ble.md"
+
+[features]
+default = []
+native = ["dep:bluer", "dep:uuid", "dep:tokio", "dep:windows", "dep:cc", "dep:jni"]
+test-util = []
+
+[dependencies]
+foctet-core.workspace = true
+foctet-transport = { path = "../foctet-transport", version = "0.8.0", default-features = false }
+getrandom.workspace = true
+thiserror.workspace = true
+async-channel = "2.5"
+futures-lite = { version = "2", default-features = false, features = ["std"] }
+futures-timer = "3"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+# BlueZ and its build script share this UUID version. Newer releases require Rust 1.89.
+uuid = { version = ">=1, <1.27", optional = true }
+bluer = { version = "0.17.4", features = ["bluetoothd"], optional = true }
+tokio = { version = "1.54.1", features = ["rt", "time", "net"], optional = true }
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62.2", features = ["Devices_Bluetooth_Advertisement", "Devices_Bluetooth_GenericAttributeProfile", "Devices_Radios", "Storage_Streams", "Foundation_Collections", "Win32_System_WinRT"], optional = true }
+
+[target.'cfg(target_os = "android")'.dependencies]
+jni = { version = "0.21", optional = true }
+
+[build-dependencies]
+cc = { version = "1", optional = true }
+
+[dev-dependencies]
+serde_json = "1"
+
+[[example]]
+name = "ble_probe"
+required-features = ["native"]
+
+[[example]]
+name = "ble_echo"
+test = true
+required-features = ["native"]

@@ -10,6 +10,10 @@ This directory contains deterministic vectors for interoperability and regressio
 
 ## Files
 
+- `ble-v1.json` covers the provisional [BLE profile](../docs/ble.md). Values are
+  hexadecimal. The two encrypted prefaces use the public shared secret and
+  salt from `frame-v0.json`, key ID 7, stream 1, flags zero, sequence zero in
+  each direction and the application protocol `echo`.
 - `frame-v0.json`
   - `shared_secret_hex`: 32-byte hex
   - `session_salt_hex`: 32-byte hex

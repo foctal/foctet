@@ -15,6 +15,9 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
+  ble-targets:
+    uses: ./.github/workflows/ble-targets.yml
+
   api-and-package:
     name: API and npm compatibility rehearsal
     runs-on: ubuntu-latest
@@ -31,6 +34,9 @@ jobs:
         run: |
           rustup toolchain install stable --profile minimal
           rustup target add wasm32-unknown-unknown
+      - name: Install BlueZ build dependencies
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libdbus-1-dev pkg-config
       - name: Install pinned release tools
         run: |
           cargo install cargo-semver-checks --version 0.51.0 --locked
@@ -85,6 +91,14 @@ jobs:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
       - name: Install target
         run: rustup target add ${{ matrix.target }}
+      - name: Install BlueZ build dependencies
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libdbus-1-dev pkg-config
+      - name: Verify isolated BLE features
+        run: |
+          cargo test -p foctet-ble --no-default-features --locked
+          cargo check -p foctet --features ble --locked
+          cargo check -p foctet-ble --examples --features native --locked
       - name: Build locked release artifacts
         run: cargo build --workspace --all-features --release --locked --target ${{ matrix.target }}
       - name: Test host target
