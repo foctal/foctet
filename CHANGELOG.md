@@ -1,17 +1,26 @@
 # Changelog
 
+## [0.9.0]
+
+Upgrade Foctet crates used together to the 0.9 series. The Draft v0 wire
+format is unchanged. The new wireless profiles are experimental and require
+matching versions at both endpoints.
+
+- Add three native transports with pinned peer identities.
+  Enable [BLE](docs/ble.md) with `ble`, [Wi-Fi Aware](docs/nan.md) with
+  `nan`, or [temporary Wi-Fi](docs/wifi.md) with `wifi`. Use `wifi-ble` to
+  exchange Wi-Fi invitations over BLE. Check device support before deployment.
+- Add `AsyncSecureChannel::recv_tlvs_for` to enforce the expected application
+  stream ID and flags on incoming frames.
+- Use `netdev` for LAN address enumeration. Linux builds with native BLE
+  or temporary Wi-Fi require `pkg-config` and the D-Bus development headers.
+- Require `serde_json` 1.0.157 or later for storage adapters that decode
+  JSON. Update Rust and npm lockfiles to address dependency advisories.
+- Bind the WASM browser example server to `127.0.0.1` so it only accepts
+  local connections.
+
 ## [0.8.0]
 
-- Add experimental `foctet-wifi`, optional BLE provisioning and the native
-  `wifi` and `wifi-ble` facade features. Hardware qualification is incomplete.
-- Add experimental `foctet-nan` and the opt-in native `foctet::nan` facade.
-  The [NAN profile](docs/nan.md) uses pinned Draft v0 streams with encrypted
-  application confirmation. Android and Apple mobile hosts await physical
-  [device qualification](docs/nan-device-checks.md).
-- Add experimental `foctet-ble` and the opt-in native `foctet::ble` facade.
-  The provisional GATT profile carries pinned Draft v0 messages. See
-  [BLE setup and hardware status](docs/ble.md) before enabling a role.
-  Linux builds with all features now require pkg-config and libdbus development files.
 - Update the native adapters to Quion 0.3.1, muxtls 0.5, webtrans 0.7 and
   websock 0.7. Applications passing backend connections, streams or
   configuration into Foctet must use matching crate versions. Quion can adopt

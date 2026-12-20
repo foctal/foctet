@@ -25,9 +25,9 @@ The wire format and APIs may change during `0.x`. See
 | `foctet-http` | HTTP body envelopes and protected request context |
 | `foctet-archive` | Single-file, split, and streaming encrypted archives |
 | `foctet-transport` | Byte-stream, message, and datagram adapters |
-| `foctet-wifi` | Experimental temporary Wi-Fi streams with pinned authentication. Use `wifi` or `wifi-ble` on the native facade. |
-| `foctet-nan` | Experimental pinned streams over Wi-Fi Aware through the native `nan` feature |
-| `foctet-ble` | Experimental pinned BLE messages via the native `ble` facade feature |
+| `foctet-ble` | Experimental Bluetooth Low Energy messages (`ble`) |
+| `foctet-nan` | Experimental Wi-Fi Aware streams (`nan`) |
+| `foctet-wifi` | Experimental temporary Wi-Fi streams (`wifi`) with optional BLE provisioning (`wifi-ble`) |
 | `foctet-wasm` | WebAssembly / TypeScript body and session APIs |
 | `foctet-storage` | Native SQL and remote Turso adapters (Rust 1.94) |
 | `foctet-storage-wire` | Driver-free signed TEXT records and SQL plans (Rust 1.88) |
@@ -36,27 +36,38 @@ The wire format and APIs may change during `0.x`. See
 | `foctet-sync` | Encrypted offline fan-out, durable receipts and configurable retention |
 | `foctet` | Facade re-exporting the component crates |
 
-## Quick Start
+The three experimental wireless adapters are native-only. Both endpoints
+must pin the other device's identity. Linux builds with native BLE or
+temporary Wi-Fi need `pkg-config` and `libdbus-1-dev` on Debian and Ubuntu.
 
-For async stream transports, enable the `runtime-tokio` feature on
-`foctet-transport`:
+## Quick start
+
+Add these dependencies to `Cargo.toml` to use Foctet with Tokio.
+
+```toml
+[dependencies]
+foctet-core = "0.9.0"
+foctet-transport = { version = "0.9.0", features = ["runtime-tokio"] }
+tokio = "1"
+```
+
+The initiator returns an authenticated channel over an existing byte stream.
 
 ```rust,no_run
 use foctet_core::{
     IdentityKeyPair, PeerIdentity, ProductionSessionAuth, RekeyThresholds,
 };
-use foctet_transport::TokioTransportBuilder;
+use foctet_transport::{TokioTransportBuilder, TokioTransportChannel};
 
 async fn connect<T>(
     stream: T,
     local_identity: IdentityKeyPair,
     peer_public_key: [u8; 32],
-) -> Result<(), foctet_core::CoreError>
+) -> Result<TokioTransportChannel<T>, foctet_core::CoreError>
 where
     T: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin,
 {
-    let builder = TokioTransportBuilder::new();
-    let channel = builder
+    TokioTransportBuilder::new()
         .establish_production_initiator(
             stream,
             RekeyThresholds::default(),
@@ -65,9 +76,7 @@ where
                 PeerIdentity::new(peer_public_key),
             ),
         )
-        .await?;
-    let _ = channel;
-    Ok(())
+        .await
 }
 ```
 
