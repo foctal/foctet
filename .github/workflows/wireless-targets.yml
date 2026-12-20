@@ -1,4 +1,4 @@
-name: BLE target checks
+name: Wireless target checks
 
 on:
   workflow_call:
@@ -8,7 +8,7 @@ permissions:
 
 jobs:
   mobile:
-    name: BLE mobile build (${{ matrix.target }})
+    name: Wireless mobile builds (${{ matrix.target }})
     runs-on: ${{ matrix.os }}
     strategy:
       matrix:
@@ -24,11 +24,20 @@ jobs:
       - name: Compile Android host bridge
         if: runner.os == 'Linux'
         run: |
-          sdkmanager "platforms;android-35"
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          sdkmanager "platforms;android-35" "platforms;android-37.0"
+          javac -cp "$ANDROID_HOME/platforms/android-37.0/android.jar" -d "$RUNNER_TEMP/wireless" foctet-nan/android/FoctetNan.java foctet-wifi/android/FoctetWifi.java
           javac -cp "$ANDROID_HOME/platforms/android-35/android.jar" -d "$RUNNER_TEMP/ble" foctet-ble/android/FoctetBle.java
           bin="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
-          echo "CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER=$bin/aarch64-linux-android23-clang" >> "$GITHUB_ENV"
-      - name: Link the device verification library
+          {
+            echo "CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER=$bin/aarch64-linux-android23-clang"
+            echo "CC_aarch64_linux_android=$bin/aarch64-linux-android29-clang"
+            echo "AR_aarch64_linux_android=$bin/llvm-ar"
+          } >> "$GITHUB_ENV"
+      - name: Check Wi-Fi and NAN mobile bindings
+        run: cargo check -p foctet-nan -p foctet-wifi --features native,ble --example nan_mobile --example wifi_mobile --target ${{ matrix.target }} --locked
+      - name: Link the BLE device verification library
         env:
           IPHONEOS_DEPLOYMENT_TARGET: '16.0'
         run: cargo build -p foctet-ble --features native --example ble_mobile --target ${{ matrix.target }} --locked
@@ -49,8 +58,17 @@ jobs:
           app=foctet-ble/examples/mobile/ios
           xcrun --sdk iphoneos swiftc -typecheck -parse-as-library -target arm64-apple-ios16.0 \
             -sdk "$(xcrun --sdk iphoneos --show-sdk-path)" -import-objc-header "$app/Bridge.h" "$app/BLECheck.swift"
+          app=foctet-nan/examples/mobile/ios
+          python3 scripts/check-nan-host.py
+          xcrun --sdk iphoneos swiftc -typecheck -DDEBUG -parse-as-library -target arm64-apple-ios26.0 \
+            -sdk "$(xcrun --sdk iphoneos --show-sdk-path)" -import-objc-header "$app/Bridge.h" \
+            foctet-nan/apple/FoctetNan.swift "$app/NANCheck.swift"
+          app=foctet-wifi/examples/mobile/ios
+          xcrun --sdk iphoneos swiftc -typecheck -DDEBUG -parse-as-library -target arm64-apple-ios16.0 \
+            -sdk "$(xcrun --sdk iphoneos --show-sdk-path)" -import-objc-header "$app/Bridge.h" \
+            foctet-wifi/apple/FoctetWifi.swift "$app/WifiCheck.swift"
   baseline:
-    name: BLE Rust 1.88
+    name: Wireless Rust 1.88
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
@@ -59,5 +77,5 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libdbus-1-dev pkg-config
           rustup toolchain install 1.88.0 --profile minimal
-      - name: Test BLE on the minimum toolchain
-        run: cargo +1.88.0 test -p foctet-ble --all-features --locked
+      - name: Test wireless adapters on the minimum toolchain
+        run: cargo +1.88.0 test -p foctet-ble -p foctet-nan -p foctet-wifi --all-features --locked

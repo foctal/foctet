@@ -17,14 +17,8 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
-  wifi-targets:
-    uses: ./.github/workflows/wifi-targets.yml
-
-  nan-targets:
-    uses: ./.github/workflows/nan-targets.yml
-
-  ble-targets:
-    uses: ./.github/workflows/ble-targets.yml
+  wireless-targets:
+    uses: ./.github/workflows/wireless-targets.yml
 
   check:
     name: Rust (${{ matrix.os }})
@@ -45,11 +39,6 @@ jobs:
       - name: Install BlueZ build dependencies
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libdbus-1-dev pkg-config
-      - name: Verify isolated BLE features
-        run: |
-          cargo test -p foctet-ble --no-default-features --locked
-          cargo check -p foctet --features ble --locked
-          cargo check -p foctet-ble --examples --features native --locked
       - name: Install formatting and lint tools
         if: runner.os == 'Linux'
         run: rustup component add clippy rustfmt
@@ -65,7 +54,9 @@ jobs:
       - name: Check transport features independently
         if: runner.os == 'Linux'
         run: |
-          for feature in p2p-lan p2p-ice p2p-port-mapping transport-muxtls transport-websock transport-websock-mux transport-quinn transport-quion transport-webtrans transport-webtrans-quion; do
+          cargo check -p foctet --no-default-features --locked
+          cargo test -p foctet-ble -p foctet-nan -p foctet-wifi --no-default-features --locked
+          for feature in ble nan wifi wifi-ble p2p-lan p2p-ice p2p-port-mapping transport-muxtls transport-websock transport-websock-mux transport-quinn transport-quion transport-webtrans transport-webtrans-quion; do
             cargo check -p foctet --no-default-features --features "$feature" --locked
           done
       - name: Check ecosystem feature isolation
@@ -83,7 +74,9 @@ jobs:
         run: |
           rustup target add wasm32-unknown-unknown
           cargo check -p foctet --no-default-features --target wasm32-unknown-unknown --locked
-          cargo check -p foctet --features ble --target wasm32-unknown-unknown --locked
+          cargo check -p foctet --features ble,nan,wifi-ble --target wasm32-unknown-unknown --locked
+          cargo tree -p foctet --features ble,nan,wifi-ble --target wasm32-unknown-unknown --locked -e normal > "$RUNNER_TEMP/wasm"
+          if grep -qE 'foctet-(ble|nan|wifi) ' "$RUNNER_TEMP/wasm"; then exit 1; fi
           cargo check -p foctet-sync --features worker-storage --locked --target wasm32-unknown-unknown
           cargo check -p foctet-archive --all-targets --all-features --locked --target wasm32-unknown-unknown
           cargo clippy -p foctet-storage-wire -p foctet-http -p foctet-transport --features workers,transport-websock --locked --target wasm32-unknown-unknown -- -D warnings

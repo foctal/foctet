@@ -7,30 +7,6 @@ permissions:
   contents: read
 
 jobs:
-  portable:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
-      - name: Isolated NAN, MSRV and facade
-        run: |
-          rustup target add wasm32-unknown-unknown
-          rustup toolchain install 1.88.0 --profile minimal
-          python3 scripts/check-test-fixtures.py
-          cargo test -p foctet-nan --no-default-features --locked
-          cargo test -p foctet-nan --all-features --locked
-          cargo +1.88.0 test -p foctet-nan --all-features --locked
-          cargo check -p foctet-nan --examples --features native --locked
-          cargo clippy -p foctet-nan --all-features --all-targets --locked -- -D warnings
-          cargo check -p foctet --no-default-features --locked
-          cargo check -p foctet --no-default-features --features nan --locked
-          cargo check -p foctet --features nan --target wasm32-unknown-unknown --locked
-          cargo check -p foctet-fuzz --bin nan_profile --locked
-          cargo test -p foctet-transport --features runtime-futures --test conformance --locked
-      - name: Combined BLE and NAN
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libdbus-1-dev pkg-config
-          cargo check -p foctet --features ble,nan --locked
   android:
     runs-on: ubuntu-latest
     steps:

@@ -79,7 +79,8 @@ Run from the workspace root. Use a Java 21 toolchain, Gradle 9.9.4, Android
 SDK 37, NDK and cargo-ndk. The Android artifact targets arm64, minimum API
 29. For iOS use Xcode, XcodeGen, Rust iOS targets and a development team with
 Hotspot Configuration and Access Wi-Fi Information. Simulator targets below
-assume Apple silicon.
+assume Apple silicon. Keep the separate Wi-Fi target directory to avoid
+reusing dependencies built for the NAN sample's higher iOS minimum.
 
 ```sh
 rustup target add aarch64-linux-android aarch64-apple-ios aarch64-apple-ios-sim
@@ -93,7 +94,7 @@ adb -d shell am start -n org.foctet.wifi.demo/.MainActivity
 export IPHONEOS_DEPLOYMENT_TARGET=16.0
 for target in aarch64-apple-ios aarch64-apple-ios-sim
 do
-  cargo build --release --target "$target" -p foctet-wifi --features native,ble --example wifi_mobile --locked
+  cargo build --release --target-dir target/wifi-ios --target "$target" -p foctet-wifi --features native,ble --example wifi_mobile --locked
 done
 app=foctet-wifi/examples/mobile/ios
 xcodegen generate --spec "$app/project.yml"

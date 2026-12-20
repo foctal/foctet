@@ -6,7 +6,7 @@ on:
       baseline:
         description: "Previously released tag used for SemVer comparison"
         required: true
-        default: "v0.7.0"
+        default: "v0.8.0"
 
 permissions:
   contents: read
@@ -21,8 +21,8 @@ jobs:
   nan-targets:
     uses: ./.github/workflows/nan-targets.yml
 
-  ble-targets:
-    uses: ./.github/workflows/ble-targets.yml
+  wireless-targets:
+    uses: ./.github/workflows/wireless-targets.yml
 
   api-and-package:
     name: API and npm compatibility rehearsal
@@ -57,6 +57,10 @@ jobs:
           jq -er '.packages[] | select(.publish != []) | "--package", .name' "$RUNNER_TEMP/baseline.json" > "$RUNNER_TEMP/baseline-packages"
           mapfile -t packages < "$RUNNER_TEMP/baseline-packages"
           cargo semver-checks check-release --baseline-root "$baseline" "${packages[@]}"
+      - name: Check public documentation
+        env:
+          RUSTDOCFLAGS: "-D warnings"
+        run: cargo doc --workspace --exclude foctet-fuzz --all-features --no-deps --locked
       - name: Verify Rust release packages
         run: cargo package --workspace --exclude foctet-fuzz --locked
       - name: Test minimal runtime feature configurations
@@ -100,12 +104,7 @@ jobs:
       - name: Install BlueZ build dependencies
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libdbus-1-dev pkg-config
-      - name: Verify isolated BLE features
-        run: |
-          cargo test -p foctet-ble --no-default-features --locked
-          cargo check -p foctet --features ble --locked
-          cargo check -p foctet-ble --examples --features native --locked
-      - name: Build locked release artifacts
-        run: cargo build --workspace --all-features --release --locked --target ${{ matrix.target }}
+      - name: Link server binaries
+        run: cargo build -p foctet-relay -p foctet-sync -p foctet-p2p --bins --all-features --release --locked --target ${{ matrix.target }}
       - name: Test host target
         run: cargo test --workspace --all-features --release --locked --target ${{ matrix.target }}

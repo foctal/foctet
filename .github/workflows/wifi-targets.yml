@@ -7,45 +7,6 @@ permissions:
   contents: read
 
 jobs:
-  desktop:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
-    steps:
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
-      - if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y libdbus-1-dev pkg-config
-      - run: cargo test -p foctet-wifi --all-features --locked
-      - run: cargo clippy -p foctet-wifi --all-targets --all-features --locked -- -D warnings
-      - run: cargo run -p foctet-wifi --features test-util --example wifi_bench --locked -- 1048576
-  portable:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
-      - name: Isolated Wifi, MSRV and facade
-        run: |
-          sudo apt-get update && sudo apt-get install -y libdbus-1-dev pkg-config
-          rustup target add wasm32-unknown-unknown
-          rustup toolchain install 1.88.0 --profile minimal
-          python3 scripts/check-test-fixtures.py
-          cargo test -p foctet-wifi --no-default-features --locked
-          cargo test -p foctet-wifi --all-features --locked
-          cargo +1.88.0 test -p foctet-wifi --all-features --locked
-          cargo check -p foctet-wifi --examples --features native,ble --locked
-          cargo test -p foctet-wifi --features ble,test-util --locked
-          cargo doc -p foctet-wifi --all-features --no-deps --locked
-          cargo check -p foctet --no-default-features --locked
-          cargo check -p foctet --no-default-features --features wifi --locked
-          cargo check -p foctet --features wifi,wifi-ble --target wasm32-unknown-unknown --locked
-          cargo tree -p foctet --features wifi,wifi-ble --target wasm32-unknown-unknown --locked -e normal > "$RUNNER_TEMP/wasm"
-          if grep -qE 'foctet-(ble|wifi) ' "$RUNNER_TEMP/wasm"; then exit 1; fi
-          cargo check -p foctet-fuzz --bin wifi_profile --locked
-          cargo test -p foctet-transport --features runtime-futures --test conformance --locked
-      - name: Combined BLE, NAN and Wi-Fi
-        run: |
-          cargo check -p foctet --features wifi-ble,nan --locked
   android:
     runs-on: ubuntu-latest
     steps:
@@ -83,8 +44,8 @@ jobs:
         run: |
           rustup target add aarch64-apple-ios
           brew list xcodegen >/dev/null 2>&1 || brew install xcodegen
-          cargo build -p foctet-wifi --release --features native,ble --example wifi_mobile --target aarch64-apple-ios --locked
-          lib=target/aarch64-apple-ios/release/examples/libwifi_mobile.a
+          cargo build -p foctet-wifi --release --features native,ble --example wifi_mobile --target-dir target/wifi-ios --target aarch64-apple-ios --locked
+          lib=target/wifi-ios/aarch64-apple-ios/release/examples/libwifi_mobile.a
           nm -gU "$lib" > "$RUNNER_TEMP/exports"
           for method in foctet_wifi_install foctet_wifi_event check_pin check_start check_cancel check_status; do
             grep -q " _${method}$" "$RUNNER_TEMP/exports"
@@ -98,6 +59,6 @@ jobs:
           xcodebuild -project "$app/WifiCheck.xcodeproj" -scheme WifiCheck -configuration Release \
             -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/dd" CODE_SIGNING_ALLOWED=NO build
           rustup target add aarch64-apple-ios-sim
-          cargo build -p foctet-wifi --release --features native,ble --example wifi_mobile --target aarch64-apple-ios-sim --locked
+          cargo build -p foctet-wifi --release --features native,ble --example wifi_mobile --target-dir target/wifi-ios --target aarch64-apple-ios-sim --locked
           xcodebuild -project "$app/WifiCheck.xcodeproj" -scheme WifiCheck -configuration Debug \
             -destination 'generic/platform=iOS Simulator' ARCHS=arm64 -derivedDataPath "$RUNNER_TEMP/ddsim" CODE_SIGNING_ALLOWED=NO build
