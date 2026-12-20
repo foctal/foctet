@@ -6,7 +6,7 @@ on:
       baseline:
         description: "Previously released tag used for SemVer comparison"
         required: true
-        default: "v0.7.0"
+        default: "v0.8.0"
 
 permissions:
   contents: read
@@ -15,6 +15,15 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
+  wifi-targets:
+    uses: ./.github/workflows/wifi-targets.yml
+
+  nan-targets:
+    uses: ./.github/workflows/nan-targets.yml
+
+  wireless-targets:
+    uses: ./.github/workflows/wireless-targets.yml
+
   api-and-package:
     name: API and npm compatibility rehearsal
     runs-on: ubuntu-latest
@@ -31,6 +40,9 @@ jobs:
         run: |
           rustup toolchain install stable --profile minimal
           rustup target add wasm32-unknown-unknown
+      - name: Install BlueZ build dependencies
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libdbus-1-dev pkg-config
       - name: Install pinned release tools
         run: |
           cargo install cargo-semver-checks --version 0.51.0 --locked
@@ -45,6 +57,10 @@ jobs:
           jq -er '.packages[] | select(.publish != []) | "--package", .name' "$RUNNER_TEMP/baseline.json" > "$RUNNER_TEMP/baseline-packages"
           mapfile -t packages < "$RUNNER_TEMP/baseline-packages"
           cargo semver-checks check-release --baseline-root "$baseline" "${packages[@]}"
+      - name: Check public documentation
+        env:
+          RUSTDOCFLAGS: "-D warnings"
+        run: cargo doc --workspace --exclude foctet-fuzz --all-features --no-deps --locked
       - name: Verify Rust release packages
         run: cargo package --workspace --exclude foctet-fuzz --locked
       - name: Test minimal runtime feature configurations
@@ -85,7 +101,10 @@ jobs:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
       - name: Install target
         run: rustup target add ${{ matrix.target }}
-      - name: Build locked release artifacts
-        run: cargo build --workspace --all-features --release --locked --target ${{ matrix.target }}
+      - name: Install BlueZ build dependencies
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libdbus-1-dev pkg-config
+      - name: Link server binaries
+        run: cargo build -p foctet-relay -p foctet-sync -p foctet-p2p --bins --all-features --release --locked --target ${{ matrix.target }}
       - name: Test host target
         run: cargo test --workspace --all-features --release --locked --target ${{ matrix.target }}

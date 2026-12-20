@@ -1,0 +1,60 @@
+[package]
+name = "foctet-wifi"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Experimental pinned Foctet channels over temporary Wi-Fi links"
+readme = "../docs/wifi.md"
+
+[features]
+default = []
+native = ["foctet-ble?/native", "dep:jni", "dep:dbus", "dep:windows", "dep:socket2", "dep:netdev"]
+ble = ["dep:foctet-ble"]
+test-util = []
+
+[dependencies]
+foctet-ble = { path = "../foctet-ble", version = "0.9.0", optional = true, default-features = false }
+getrandom.workspace = true
+blake3.workspace = true
+zeroize.workspace = true
+foctet-core.workspace = true
+foctet-transport = { path = "../foctet-transport", version = "0.9.0", default-features = false, features = ["runtime-futures"] }
+thiserror.workspace = true
+async-channel = "2.5"
+futures-lite = { version = "2", default-features = false, features = ["std"] }
+futures-timer = "3"
+
+[target.'cfg(target_os = "android")'.dependencies]
+jni = { version = "0.21", optional = true }
+
+[target.'cfg(any(target_os = "linux", windows))'.dependencies]
+netdev = { workspace = true, optional = true }
+socket2 = { version = "0.6", features = ["all"], optional = true }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+dbus = { version = "0.9", optional = true }
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62.2", features = ["Devices_WiFiDirect", "Security_Credentials", "Win32_System_WinRT", "Win32_NetworkManagement_WiFi", "Win32_NetworkManagement_Ndis", "Win32_NetworkManagement_IpHelper", "Win32_Networking_WinSock"], optional = true }
+
+[dev-dependencies]
+serde_json.workspace = true
+foctet-ble = { path = "../foctet-ble", version = "0.9.0", features = ["test-util"] }
+
+[[example]]
+name = "wifi_check"
+required-features = ["native", "ble"]
+
+[[example]]
+name = "wifi_mobile"
+path = "examples/mobile/bridge.rs"
+crate-type = ["staticlib", "cdylib"]
+test = true
+required-features = ["native", "ble"]
+
+[[example]]
+name = "wifi_bench"
+required-features = ["test-util"]

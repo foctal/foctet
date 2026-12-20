@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.9.0]
+
+Upgrade Foctet crates used together to the 0.9 series. The Draft v0 wire
+format is unchanged. The new wireless profiles are experimental and require
+matching versions at both endpoints.
+
+- Add three native transports with pinned peer identities.
+  Enable [BLE](docs/ble.md) with `ble`, [Wi-Fi Aware](docs/nan.md) with
+  `nan`, or [temporary Wi-Fi](docs/wifi.md) with `wifi`. Use `wifi-ble` to
+  exchange Wi-Fi invitations over BLE. Check device support before deployment.
+- Add `AsyncSecureChannel::recv_tlvs_for` to enforce the expected application
+  stream ID and flags on incoming frames.
+- Use `netdev` for LAN address enumeration. Linux builds with native BLE
+  or temporary Wi-Fi require `pkg-config` and the D-Bus development headers.
+- Require `serde_json` 1.0.157 or later for storage adapters that decode
+  JSON. Update Rust and npm lockfiles to address dependency advisories.
+- Bind the WASM browser example server to `127.0.0.1` so it only accepts
+  local connections.
+
 ## [0.8.0]
 
 - Update the native adapters to Quion 0.3.1, muxtls 0.5, webtrans 0.7 and

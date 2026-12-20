@@ -1,0 +1,19 @@
+name: NANCheck
+targets:
+  NANCheck:
+    type: application
+    platform: iOS
+    deploymentTarget: "26.0"
+    sources: [NANCheck.swift, Bridge.h, ../../../apple]
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: org.foctet.nan.demo
+      GENERATE_INFOPLIST_FILE: YES
+      INFOPLIST_FILE: Info.plist
+      CODE_SIGN_ENTITLEMENTS: NANCheck.entitlements
+      SUPPORTS_MACCATALYST: NO
+      INFOPLIST_KEY_UILaunchScreen_Generation: YES
+      INFOPLIST_KEY_UISupportedInterfaceOrientations: "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
+      INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+      SWIFT_VERSION: '5.0'
+      SWIFT_OBJC_BRIDGING_HEADER: Bridge.h
+      OTHER_LDFLAGS: '$(inherited) "$(SRCROOT)/../../../../target/aarch64-apple-ios/release/examples/libnan_mobile.a" -framework WiFiAware -framework DeviceDiscoveryUI -framework Network -framework Security'

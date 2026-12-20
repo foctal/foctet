@@ -1,0 +1,44 @@
+plugins {
+    id 'com.android.application' version '9.5.3'
+}
+
+def offloadProbe = providers.gradleProperty('nanOffloadProbe').isPresent()
+android {
+    namespace 'org.foctet.nan.demo'
+    if (offloadProbe) {
+        compileSdk {
+            version = release(37) { minorApiLevel = 2 }
+        }
+        sourceSets.androidTest.java.srcDir 'src/offloadTest/java'
+    } else {
+        compileSdk 37
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    defaultConfig {
+        testInstrumentationRunner offloadProbe ? "org.foctet.nan.demo.OffloadChecks" : "org.foctet.nan.demo.DiscoveryChecks"
+        minSdk 29
+        targetSdk 37
+        versionCode 1
+        versionName '1'
+    }
+    buildTypes.release.proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), '../../../android/consumer-rules.pro'
+    packaging.jniLibs.keepDebugSymbols += ["**/libnan_mobile.so"]
+    sourceSets.main.java.srcDir '../../../android'
+    sourceSets.main.jniLibs.srcDir layout.buildDirectory.dir('generated/jniLibs').get().asFile
+}
+
+def rustLibrary = file('../../../../target/aarch64-linux-android/release/examples/libnan_mobile.so')
+tasks.register('copyRust', Copy) {
+    from rustLibrary
+    into layout.buildDirectory.dir('generated/jniLibs/arm64-v8a')
+}
+
+tasks.named('preBuild') {
+    dependsOn 'copyRust'
+    doFirst {
+        if (!rustLibrary.isFile()) throw new GradleException('Build the nan_mobile Rust example for aarch64-linux-android first.')
+    }
+}

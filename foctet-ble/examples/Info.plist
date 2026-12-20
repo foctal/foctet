@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0"><dict>
+<key>NSBluetoothAlwaysUsageDescription</key>
+<string>Discover a nearby Foctet test peer and exchange authenticated test messages.</string>
+</dict></plist>

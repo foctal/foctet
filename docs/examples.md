@@ -1,7 +1,8 @@
 # Example Guide
 
 Run commands from the repository root unless a different directory is shown.
-Examples use fixed test keys; replace them with application-managed identities.
+Use application-managed identities in production. Examples may generate
+ephemeral keys or use fixed test keys.
 
 ## Start Here
 
@@ -13,6 +14,14 @@ Examples use fixed test keys; replace them with application-managed identities.
 | Context-bound HTTP encryption with Cloudflare Workers | `foctet-http/examples/workers-echo` plus `foctet-http/examples/workers_echo_client.rs` | Binds routes and request/response correlation and uses Durable Object replay protection |
 | Archive/file encryption and split archive roundtrip | `foctet/examples/file_archive_roundtrip.rs` | Shows single-file and split archive creation plus restore |
 | Deterministic interoperability fixtures | `foctet/examples/gen_vectors.rs` | Regenerates the repository test vectors |
+
+## Wireless examples
+
+- [BLE](ble-device-checks.md) covers `ble_probe`, `ble_echo` and the mobile apps.
+- [Wi-Fi Aware](nan-device-checks.md) covers `nan_probe` and the mobile apps.
+  The desktop backend supports diagnostics only.
+- [Temporary Wi-Fi](wifi-device-checks.md) covers `wifi_check`, `wifi_mobile`
+  and the loopback benchmark `wifi_bench`.
 
 ## Direct connectivity field test
 

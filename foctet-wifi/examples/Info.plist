@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0"><dict>
+<key>NSBluetoothAlwaysUsageDescription</key>
+<string>Authenticate the nearby device you selected.</string>
+<key>NSLocalNetworkUsageDescription</key>
+<string>Exchange synthetic test data with the verified nearby device.</string>
+<key>NSBonjourServices</key><array><string>_foctet-wifi._tcp</string></array>
+<key>NSLocationUsageDescription</key><string>Verify the selected wireless network.</string>
+</dict></plist>

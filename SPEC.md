@@ -8,6 +8,13 @@ Foctet Protocol Specification (Draft v0)
 *   **Spec version**: `foctet-spec/0.4-draft`. The specification is versioned independently of the crate versions: crates may release without spec changes, and this stamp only changes when normative content changes. Any wire-level change MUST bump this stamp and move `test-vectors/` in the same commit (see the compatibility policy below).
 *   **Conformance language**: The key words **MUST**, **MUST NOT**, **SHOULD**, **SHOULD NOT**, and **MAY** are to be interpreted as in RFC 2119/8174. Unless a section is explicitly marked *informative*, requirements stated with these key words are normative for Draft v0 implementations; an implementation that violates a MUST is not a conforming Foctet implementation even if it interoperates with this codebase.
 *   **Scope**: Defines Foctet **Core** (framing, E2EE payload protection, key schedule), **Secure Archive** (encrypted storage format), and references the `application/foctet` one-shot body envelope specification (`docs/http-body-format.md`).
+*   Informative wireless mappings. [Wi-Fi Aware](docs/nan.md) and
+    [temporary Wi-Fi](docs/wifi.md) carry one application TLV per ordered
+    stream frame. [BLE](docs/ble.md) fragments signed hellos and sealed
+    reliable messages. All three profiles use application stream 1 with
+    flags zero. They preserve Draft v0 framing, key derivation and profile
+    IDs. See the [wireless test vectors](test-vectors/README.md).
+
 *   **Deployment guidance**: Recommended production composition patterns are summarized in `docs/recommended-deployments.md`.
 *   **Non-goals**: Transport reliability, congestion control, NAT traversal, application semantics. Those are delegated to underlying transports and higher layers.
 *   **Compatibility Policy (Draft v0)** — full policy in `docs/POLICIES.md`:

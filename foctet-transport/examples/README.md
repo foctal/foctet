@@ -73,7 +73,7 @@ cargo run -p foctet-transport --example websock_message_server \
   --features runtime-tokio,transport-websock -- --role server
 ```
 
-Open `http://localhost:8011/examples/browser/websocket.html`.
+Open `http://127.0.0.1:8011/examples/browser/websocket.html`.
 
 For WebTransport, generate the development certificate as above, then run:
 
@@ -83,7 +83,7 @@ cargo run -p foctet-transport --example webtrans_datagram_split \
   --tls-cert devcert/localhost.crt --tls-key devcert/localhost.key
 ```
 
-Open `http://localhost:8011/examples/browser/webtransport.html` and paste the
+Open `http://127.0.0.1:8011/examples/browser/webtransport.html` and paste the
 SHA-256 certificate hash from `devcert/localhost.hex`. The browser pins this
 hash through `serverCertificateHashes`. The Foctet handshake uses a reliable
 stream; application payloads use datagrams.

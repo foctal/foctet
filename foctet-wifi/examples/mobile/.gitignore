@@ -1,0 +1,22 @@
+# Generated projects and local IDE state
+/ios/*.xcodeproj/
+/ios/*.xcworkspace/
+/ios/DerivedData/
+/ios/build/
+/android/.gradle/
+/android/build/
+/android/local.properties
+/android/.idea/
+*.iml
+xcuserdata/
+
+# Device builds and signing material
+*.apk
+*.aab
+*.ipa
+*.xcarchive/
+*.mobileprovision
+*.p8
+*.jks
+*.keystore
+/android/keystore.properties

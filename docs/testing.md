@@ -9,12 +9,36 @@ cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
 cargo test --workspace --all-features --locked
 ```
 
-The [Rust workflow](../.github/workflows/rust.yml) tests all features on Windows, Linux, and macOS.
-Linux also runs formatting, lint, fixture, and isolated transport build checks.
-The [security workflow](../.github/workflows/security.yml) checks dependency
-advisories weekly.
-The manually triggered [release rehearsal](../.github/workflows/release-rehearsal.yml)
-adds API compatibility, packaging, WASM, and interoperability checks.
+The [Rust workflow](../.github/workflows/rust.yml) tests all features on
+Windows, Linux and macOS. Linux also checks formatting, lint, fixtures and
+feature isolation. The [security workflow](../.github/workflows/security.yml)
+checks dependency advisories weekly. The manual [release rehearsal](../.github/workflows/release-rehearsal.yml)
+checks API compatibility, documentation, packaging, WASM interoperability
+and the Android and iOS verification apps.
+
+## Wireless adapters
+
+The [wireless checks](../.github/workflows/wireless-targets.yml) compile the
+Android and iOS bridges and test the three adapters on Rust 1.88. On Debian
+and Ubuntu install `pkg-config` and `libdbus-1-dev` for native builds.
+
+```sh
+cargo test -p foctet-ble -p foctet-nan -p foctet-wifi --no-default-features --locked
+cargo +1.88.0 test -p foctet-ble -p foctet-nan -p foctet-wifi --all-features --locked
+```
+
+These tests use simulated radios. Follow the [BLE](ble-device-checks.md),
+[Wi-Fi Aware](nan-device-checks.md) and [temporary Wi-Fi](wifi-device-checks.md)
+procedures to check permissions, device roles and real links.
+
+### Wi-Fi Aware
+
+The debug workload uses 1 MiB per chunk size. Run the full bidirectional
+workload over a bounded virtual stream with the optimized test below.
+
+```sh
+cargo test --release -p foctet-nan --all-features --locked --example nan_echo -- --nocapture
+```
 
 ## Miri
 

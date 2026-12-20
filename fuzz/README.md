@@ -14,6 +14,7 @@ cargo install cargo-fuzz --locked
 ## Targets
 
 - `storage_formats`: authenticated recovery-share parser and signed streaming files
+- `nan_profile` checks bounded application records after Foctet decryption
 - `frame_parser`: `foctet_core::Frame::from_bytes` (stream frame header/wire)
 - `archive_parser`: single- and split-archive decryption entry points
 - `control_message`: control-plane (`ControlMessage`) decoder

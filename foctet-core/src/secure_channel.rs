@@ -420,6 +420,16 @@ impl<T: crate::io::PollIo + Unpin> AsyncSecureChannel<T> {
 
     /// Receives the next non-control frame and returns decoded TLVs.
     pub async fn recv_tlvs(&mut self) -> Result<Vec<Tlv>, CoreError> {
+        self.receive_for(None).await
+    }
+
+    /// Require an exact authenticated application header. Transport control
+    /// frames are still handled internally. A mismatch terminates the session.
+    pub async fn recv_tlvs_for(&mut self, stream: u32, flags: u8) -> Result<Vec<Tlv>, CoreError> {
+        self.receive_for(Some((stream, flags))).await
+    }
+
+    async fn receive_for(&mut self, expected: Option<(u32, u8)>) -> Result<Vec<Tlv>, CoreError> {
         if self.framed.is_terminal() || self.session.state() == crate::SessionState::Closed {
             self.terminate_receive();
             return Err(CoreError::TransportTerminal);
@@ -428,14 +438,17 @@ impl<T: crate::io::PollIo + Unpin> AsyncSecureChannel<T> {
         if self.pending_rekey.is_some() {
             return Err(CoreError::RekeyInProgress);
         }
-        let result = self.recv_tlvs_inner().await;
+        let result = self.recv_tlvs_inner(expected).await;
         if result.is_err() {
             self.terminate_receive();
         }
         result
     }
 
-    async fn recv_tlvs_inner(&mut self) -> Result<Vec<Tlv>, CoreError> {
+    async fn recv_tlvs_inner(
+        &mut self,
+        expected: Option<(u32, u8)>,
+    ) -> Result<Vec<Tlv>, CoreError> {
         loop {
             let item = poll_fn(|cx| Pin::new(&mut self.framed).poll_next(cx)).await;
             let decoded = match item {
@@ -444,9 +457,13 @@ impl<T: crate::io::PollIo + Unpin> AsyncSecureChannel<T> {
                 None => return Err(CoreError::UnexpectedEof),
             };
 
+            let header = (decoded.header.stream_id, decoded.header.flags);
             if let Some(plaintext) = Pin::new(&mut self.framed)
                 .handle_incoming_with_session(&mut self.session, decoded)?
             {
+                if expected.is_some_and(|h| h != header) {
+                    return Err(CoreError::UnexpectedControlMessage);
+                }
                 return payload::decode_tlvs(&plaintext);
             }
         }

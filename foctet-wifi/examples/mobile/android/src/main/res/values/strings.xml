@@ -1,0 +1,5 @@
+<resources>
+    <string name="central">Central</string>
+    <string name="peripheral">Peripheral</string>
+    <string name="extended">Station sends first</string>
+</resources>

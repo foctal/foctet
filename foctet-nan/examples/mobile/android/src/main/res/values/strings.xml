@@ -1,0 +1,9 @@
+<resources>
+    <string name="subscriber">Subscriber</string>
+    <string name="publisher">Publisher</string>
+    <string name="extended">Include 512 MiB soak</string>
+    <string name="invitation">%1$s %2$s</string>
+    <string name="pairing_pin">PIN %1$s</string>
+    <string name="no_aware">Wi-Fi Aware hardware unavailable</string>
+    <string name="no_pairing">This host cannot use the required PASN-128 pairing mode. Android PSK needs another supported Android device.</string>
+</resources>

@@ -1,0 +1,34 @@
+plugins {
+    id 'com.android.application' version '8.13.2'
+}
+
+android {
+    namespace 'org.foctet.ble.demo'
+    compileSdk 35
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    defaultConfig {
+        minSdk 23
+        targetSdk 35
+        versionCode 1
+        versionName '1'
+    }
+    packaging.jniLibs.keepDebugSymbols += ["**/libble_mobile.so"]
+    sourceSets.main.java.srcDir '../../../android'
+    sourceSets.main.jniLibs.srcDir layout.buildDirectory.dir('generated/jniLibs')
+}
+
+def rustLibrary = file('../../../../target/aarch64-linux-android/debug/examples/libble_mobile.so')
+tasks.register('copyRust', Copy) {
+    from rustLibrary
+    into layout.buildDirectory.dir('generated/jniLibs/arm64-v8a')
+}
+
+tasks.named('preBuild') {
+    dependsOn 'copyRust'
+    doFirst {
+        if (!rustLibrary.isFile()) throw new GradleException('Build the ble_mobile Rust example for aarch64-linux-android first.')
+    }
+}

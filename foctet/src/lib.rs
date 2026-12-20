@@ -1,19 +1,20 @@
 #![cfg_attr(docsrs, feature(doc_cfg))]
-//! Top-level public API for the Foctet workspace.
+//! Foctet provides [session and framing APIs](core), [encrypted archives](archive)
+//! and [routing policies](routing) by default.
 //!
-//! This crate re-exports:
-//!
-//! - `core` for framing, handshake/rekey, and replay protection
-//! - `archive` for encrypted single-file and split archives
-//! - `transport` for optional authenticated channel builders over stream
-//!   transports
-//!
-//! Use `foctet::transport` for the easiest transport E2EE path, `foctet::core`
-//! for low-level protocol control, and `foctet::archive` for encrypted file
-//! packaging.
+//! Enable `runtime-tokio` or `runtime-futures` for stream builders in `transport`.
+//! The `storage-wire` and `sync` features add portable records and offline delivery.
+//! Native targets also support `p2p`, `relay` and the experimental `ble`, `nan`
+//! and `wifi` adapters. Use `wifi-ble` for Wi-Fi provisioning over BLE.
 
 pub use foctet_archive as archive;
+/// Experimental pinned BLE message channels.
+#[cfg(all(feature = "ble", not(target_arch = "wasm32")))]
+pub use foctet_ble as ble;
 pub use foctet_core as core;
+/// Experimental pinned Wi-Fi Aware channels.
+#[cfg(all(feature = "nan", not(target_arch = "wasm32")))]
+pub use foctet_nan as nan;
 #[cfg(feature = "transport")]
 pub use foctet_transport as transport;
 
@@ -29,4 +30,7 @@ pub use foctet_storage_wire as storage_wire;
 /// Portable encrypted delivery and offline synchronization.
 #[cfg(feature = "sync")]
 pub use foctet_sync as sync;
+/// Experimental pinned channels over temporary Wi-Fi links.
+#[cfg(all(feature = "wifi", not(target_arch = "wasm32")))]
+pub use foctet_wifi as wifi;
 pub mod routing;

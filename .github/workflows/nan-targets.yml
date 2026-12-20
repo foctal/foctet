@@ -1,0 +1,72 @@
+name: Wi-Fi Aware target checks
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+      - name: Build and lint the Android device app
+        run: |
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          rustup target add aarch64-linux-android
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;37.0.0"
+          javac -cp "$ANDROID_HOME/platforms/android-37.0/android.jar" -d "$RUNNER_TEMP/nan" foctet-nan/android/FoctetNan.java
+          bin="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$bin/aarch64-linux-android29-clang"
+          export CC_aarch64_linux_android="$CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER"
+          export AR_aarch64_linux_android="$bin/llvm-ar"
+          cargo build -p foctet-nan --release --features native --example nan_mobile --target aarch64-linux-android --locked
+          "$bin/llvm-nm" -D --defined-only target/aarch64-linux-android/release/examples/libnan_mobile.so > "$RUNNER_TEMP/exports"
+          for method in install event; do
+            grep -q " Java_org_foctet_nan_FoctetNan_${method}$" "$RUNNER_TEMP/exports"
+          done
+          for method in pin status start cancel running discovery offline; do
+            grep -q " Java_org_foctet_nan_demo_MainActivity_${method}$" "$RUNNER_TEMP/exports"
+          done
+          curl -fsSL https://services.gradle.org/distributions/gradle-9.9.4-bin.zip -o "$RUNNER_TEMP/gradle.zip"
+          echo "b2e9488498a2495d12f499d55c9a16fc48b1961ef051d384e13276e333de9f9b  $RUNNER_TEMP/gradle.zip" | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/gradle.zip" -d "$RUNNER_TEMP"
+          "$RUNNER_TEMP/gradle-9.9.4/bin/gradle" -p foctet-nan/examples/mobile/android assembleDebug assembleDebugAndroidTest lintDebug
+      - name: Compile the optional Android 37.2 pairing probe
+        run: |
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          "$sdkmanager" --list > "$RUNNER_TEMP/android-sdks"
+          if grep -Fq 'platforms;android-37.2 ' "$RUNNER_TEMP/android-sdks"; then
+            "$sdkmanager" "platforms;android-37.2"
+            "$RUNNER_TEMP/gradle-9.9.4/bin/gradle" -p foctet-nan/examples/mobile/android -PnanOffloadProbe assembleDebugAndroidTest
+          else
+            echo "::notice::SDK 37.2 unavailable. Skipping the instrumentation-only pairing probe."
+          fi
+  ios:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+      - name: Type-check and link the unsigned iOS device app
+        env:
+          IPHONEOS_DEPLOYMENT_TARGET: '26.0'
+        run: |
+          rustup target add aarch64-apple-ios
+          brew list xcodegen >/dev/null 2>&1 || brew install xcodegen
+          cargo build -p foctet-nan --release --features native --example nan_mobile --target aarch64-apple-ios --locked
+          app=foctet-nan/examples/mobile/ios
+          python3 scripts/check-nan-host.py
+          xcrun --sdk iphoneos swiftc -typecheck -DDEBUG -parse-as-library -target arm64-apple-ios26.0 \
+            -sdk "$(xcrun --sdk iphoneos --show-sdk-path)" -import-objc-header "$app/Bridge.h" \
+            foctet-nan/apple/FoctetNan.swift "$app/NANCheck.swift"
+          xcodegen generate --spec "$app/project.yml"
+          xcodebuild -project "$app/NANCheck.xcodeproj" -scheme NANCheck -configuration Release \
+            -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/dd" CODE_SIGNING_ALLOWED=NO build
+          python3 scripts/check-nan-host.py "$RUNNER_TEMP/dd/Build/Products/Release-iphoneos/NANCheck.app/Info.plist" "$app/NANCheck.entitlements"
+          cargo build -p foctet-nan --release --features native,test-util --example nan_mobile --target aarch64-apple-ios --locked
+          xcodegen generate --spec "$app/diagnostics.yml"
+          xcodebuild -project "$app/NANDiagnostics.xcodeproj" -scheme NANDiagnostics -configuration Release \
+            -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/diagnostics" CODE_SIGNING_ALLOWED=NO build

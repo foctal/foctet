@@ -1,0 +1,3 @@
+-keep class org.foctet.nan.FoctetNan { *; }
+-keep class org.foctet.nan.FoctetNan$Paired { *; }
+-keepclasseswithmembernames class * { native <methods>; }

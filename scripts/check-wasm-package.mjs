@@ -25,6 +25,9 @@ for (const directory of ["pkg", "pkg-node", "pkg-web"]) {
 }
 
 const nodePackage = await import(pathToFileURL(join(root, "pkg-node", "foctet_wasm.js")));
+if (nodePackage.version() !== developmentManifest.version) {
+  throw new Error("Node WASM binary version does not match the package manifest");
+}
 for (const required of ["FoctetSession", "KeyPair", "sealBody", "openBody"]) {
   if (!(required in nodePackage)) throw new Error(`Node package omits ${required}`);
 }

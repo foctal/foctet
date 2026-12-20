@@ -1,0 +1,35 @@
+plugins {
+    id 'com.android.application' version '9.5.3'
+}
+
+android {
+    namespace 'org.foctet.wifi.demo'
+    compileSdk 37
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    defaultConfig {
+        minSdk 29
+        testInstrumentationRunner "org.foctet.wifi.demo.Checks"
+        targetSdk 37
+        versionCode 1
+        versionName '1'
+    }
+    sourceSets.main.java.srcDir '../../../../foctet-ble/android'
+    sourceSets.main.java.srcDir '../../../android'
+    sourceSets.main.jniLibs.srcDir layout.buildDirectory.dir('generated/jniLibs').get().asFile
+}
+
+def rustLibrary = file("../../../../target/aarch64-linux-android/release/examples/libwifi_mobile.so")
+tasks.register('copyRust', Copy) {
+    from rustLibrary
+    into layout.buildDirectory.dir('generated/jniLibs/arm64-v8a')
+}
+
+tasks.named('preBuild') {
+    dependsOn 'copyRust'
+    doFirst {
+        if (!rustLibrary.isFile()) throw new GradleException('Build the wifi_mobile Rust example for aarch64-linux-android first.')
+    }
+}

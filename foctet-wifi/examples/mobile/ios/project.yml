@@ -1,0 +1,22 @@
+name: WifiCheck
+targets:
+  WifiCheck:
+    type: application
+    platform: iOS
+    deploymentTarget: "16.0"
+    sources: [WifiCheck.swift, Bridge.h, ../../../apple]
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: org.foctet.wifi.demo
+      GENERATE_INFOPLIST_FILE: YES
+      INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription: "Exchange test messages with a device you verify."
+      INFOPLIST_KEY_UILaunchScreen_Generation: YES
+      INFOPLIST_KEY_UISupportedInterfaceOrientations: "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
+      INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+      SWIFT_VERSION: '5.0'
+      SWIFT_OBJC_BRIDGING_HEADER: Bridge.h
+      INFOPLIST_FILE: Info.plist
+      CODE_SIGN_ENTITLEMENTS: WifiCheck.entitlements
+      SUPPORTS_MACCATALYST: NO
+      RUST_TARGET: aarch64-apple-ios
+      "RUST_TARGET[sdk=iphonesimulator*]": aarch64-apple-ios-sim
+      OTHER_LDFLAGS: '$(inherited) "$(SRCROOT)/../../../../target/wifi-ios/$(RUST_TARGET)/release/examples/libwifi_mobile.a" -framework CoreBluetooth -framework Security'
