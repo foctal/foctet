@@ -7,114 +7,30 @@ revision and the experimental service bytes
 
 ## Verification results
 
-Tests used the working tree based on
-`31c8de84e2e78e9fd2d691e81953549aded68f84` with optimized Rust.
-Xcode 27.3 built the iOS 26.0 target with the iPhoneOS 27.3 SDK.
-Signature, entitlements and service declarations passed validation on the
-signed Debug host. Android SDK 37.0, NDK 30.0.16248370 and Gradle 9.9.4
-built the Android app with all nine JNI symbols. The iOS 26.5 simulator
-and Android API 31 and 37 emulators reported unsupported hardware.
-
-The [release workload test](testing.md#wi-fi-aware) verified 435 MiB per
-direction over a virtual link. Three runs took 3.41–3.42 s with a peak
-process footprint of 8.2–10.4 MB for both endpoints combined. The largest
-completed bridge block was 65,536 bytes. These measurements exclude radio
-and OS pairing costs.
+The iOS host was built with Xcode 27.3 for iOS 26.0. The signed host
+passed entitlement and service checks. The Android build used SDK 37.0,
+NDK 30.0.16248370 and Gradle 9.9.4. The iOS 26.5 simulator and Android
+API 31 and 37 emulators reported unsupported hardware.
 
 ### Physical checks on 2026-12-20
 
-The physical devices ran development-signed hosts. Local virtual stream
-times cover one successful bidirectional workload with both endpoints
-inside a single device. The iPhone and Pixel each rejected an incorrect
-pin first, then completed the workload with fresh identities, BLAKE3
-verification and orderly close.
+The iPhone 16 (iOS 27.2.1) and iPad (10th generation, iPadOS 27.2.1)
+completed paired transfers in both roles. Each sweep verified 435 MiB per
+direction with pinned identities, byte counts, BLAKE3 and orderly close.
+The final build rejected an incorrect pin and recovered after cancellation.
+The remote endpoint sometimes detected cancellation only after its 30 s
+progress timeout.
 
-| Device | OS build | Local virtual stream | Native observations |
-| --- | --- | --- | --- |
-| iPhone 16 | iOS 27.2.1 (24B156) | 3.47 s | The diagnostics app without Aware roles reported unavailable. Signed NANCheck reported Wi-Fi Aware support and resolved both service declarations. |
-| iPad (10th generation) | iPadOS 27.2.1 (24B156) | — | Signed NANCheck reported Wi-Fi Aware support and resolved both service declarations. |
-| Pixel 8a | Android 17 (CP2A.260805.005), API 37 | 5.66 s | Nearby permission granted, Aware available, PSK capability reported. OS pairing unsupported and pairing cipher mask zero. |
+Of 24 attempts across builds, eight completed the workload, four rejected
+a wrong pin and three were cancelled intentionally. Nine were incomplete,
+including three discovery or path timeouts and two path losses during
+transfer. Operation without a shared access point remains unverified.
 
-### Android discovery registration
-
-The Pixel 8a completed four runs of 100 alternating registrations and
-cancellations. Runs 1–3 used Android 17 build CP2A.260805.005. Run 4
-used CP4A.261205.008.B2 (API 37.2). Each row covers 50 samples per role.
-Times include framework calls and up to 10 ms of polling delay.
-
-| Run | Publish p50 / p95 (ms) | Subscribe p50 / p95 (ms) | Open descriptors at cycles 10 / 50 / 100 |
-| --- | ---: | ---: | ---: |
-| 1 | 324 / 392 | 314 / 397 | 166 / 165 / 165 |
-| 2 | 332 / 429 | 345 / 397 | 166 / 165 / 165 |
-| 3 | 350 / 400 | 345 / 454 | 166 / 165 / 165 |
-| 4 | 331 / 467 | 332 / 408 | 165 / 164 / 164 |
-
-Sampled process PSS ranged from 104309 to 107459 KiB across these
-checkpoints. Samples cannot establish peak memory or rule out leaks.
-OS registration alone does not verify peer discovery or a data path.
-
-### Apple and Android interoperability
-
-With the iPhone 16 publisher prompt visible, neither Pixel build found
-a match in five three-second passive subscriptions and one 15-second
-active subscription per build. With the Pixel publishing, the iPhone
-picker showed no Pixel during observation. The first build registered
-15 ordinary publications. The second registered ten ordinary publications
-and a 30-second solicited publication. Only the second trial used the
-picker configuration verified with the iPad. Observation was intermittent.
-
-The API 37.2 registration probe reported SDK_INT_FULL 3700002, pairing
-unsupported, zero pairing cipher and offloaded bootstrap masks, and data
-cipher mask 1. Both unpaired controls registered. Both manual PIN requests
-and both framework-offloaded requests were rejected at the session call
-with IllegalArgumentException, before any peer selection or data path.
-These local results block pairing on this build regardless of discovery.
-They do not identify why unpaired discovery returned no candidate.
-
-### Paired Apple trials
-
-The iPhone and iPad each rejected an undeclared service in both roles
-and returned `PairingRequired` on 100 alternating attempts without a
-selected device. For pairing, the iPhone picker received the Wi-Fi Aware
-browser's configured parameters and descriptor. Both devices retained
-system authorization across launches and role reversal. Each trial
-generated fresh Foctet identities.
-
-Each completed sweep verified 435 MiB per direction, including 1, 16 and
-128 MiB transfers at each record size. Both endpoints required the selected
-device's identity on the Wi-Fi Aware path, the peer pin, the encrypted
-profile exchange, byte counts, BLAKE3 and orderly close. The network
-configuration was left unchanged. These trials do not qualify operation
-without a shared AP, competing LAN connections, deliberate interface loss
-or raw TCP performance.
-
-The 24 automated launch attempts across builds included eight full
-sweeps, four intentional wrong-pin refusals, three intentional mid-transfer
-cancellations and nine incomplete trials. The latter comprised three USB
-setup failures, one interrupted run, three discovery or path timeouts
-(including one attempted cancellation) and two path losses during bulk
-transfer. The final build completed a full sweep in each role and both
-negative controls. Intermittent path loss and setup failures remain
-unresolved.
-
-During the final cancellation trial the iPhone subscriber stopped locally
-after a verified 1 MiB transfer. The iPad publisher stopped on its 30 s
-progress timeout. In the wrong-pin control the iPad subscriber rejected
-authentication before application data. The iPhone publisher stopped on
-its 5 s confirmation timeout. Neither control produced a false success.
-A fresh connection succeeded after each control. Explicit TCP stream
-termination did not guarantee immediate notification at the remote end.
-
-Final build, one 128 MiB sample per cell. Each entry gives sender goodput
-in decimal MB/s followed by final verification time in ms. These are
-individual observations from a Debug host with optimized Rust.
-
-| Publisher | Sender | 16 KiB | 64 KiB | 256 KiB |
-| --- | --- | ---: | ---: | ---: |
-| iPad | iPad | 62.86 / 73.04 | 61.83 / 52.66 | 63.21 / 63.84 |
-| iPad | iPhone | 55.07 / 34.38 | 66.11 / 29.32 | 42.46 / 91.69 |
-| iPhone | iPhone | 73.22 / 47.71 | 80.76 / 41.95 | 49.08 / 32.48 |
-| iPhone | iPad | 67.13 / 45.08 | 65.22 / 57.87 | 58.26 / 43.33 |
+The Pixel 8a completed 400 alternating discovery registrations and
+cancellations on Android 17. Neither direction of iPhone–Pixel discovery
+produced a match. On API 37.2 the Pixel reported no pairing support and
+rejected both manual and framework-managed PIN pairing before selection.
+Android-to-Android data paths remain untested.
 
 ## Apple mobile
 
@@ -407,21 +323,9 @@ that LAN, then remove only the Aware path. Require no data on the LAN,
 no fallback and a terminal failure on loss. Repeat 100 connect/cancel
 cycles and check descriptors, callbacks, native tasks and peak memory.
 
-| Publisher | Subscriber | Discovery | Pairing | Path | TCP | Pin + confirmation | Both directions | Cancel + retry |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Android A | Android B | — | — | — | — | — | — | — |
-| Android B | Android A | — | — | — | — | — | — | — |
-| iPhone A | iPhone B | — | — | — | — | — | — | — |
-| iPhone B | iPhone A | — | — | — | — | — | — | — |
-| iPhone 16 | iPad (10th generation) | Pass | Reused OS pairing | Pass | Pass | Pass | Pass | Reconnected after wrong pin |
-| iPad (10th generation) | iPhone 16 | Pass | System pairing | Pass | Pass | Pass | Pass | Cancelled and reconnected |
-| iPhone 16 | Pixel 8a | No match in passive or active scans | Pixel pairing unsupported | — | — | — | — | — |
-| Pixel 8a | iPhone 16 | No Pixel in the system picker | Pixel pairing unsupported | — | — | — | — | — |
-
-Every dash means untested. Record model, OS build, SDK, revision, role,
-radio state, mode, bootstrap, pairing persistence, path protection and
-evidence, port source, sample count, outcome and redacted failure phase.
-Use separate rows for each mode. Never include peer identifiers or secrets.
+Record device model, OS and SDK versions, revision, roles, pairing mode,
+path evidence, sample count and failure phase. Omit peer identifiers and
+secrets.
 
 ## Measurement
 
@@ -439,11 +343,8 @@ Use Instruments or Android Studio to record CPU, memory, allocation/copy
 costs, completions per second and stalls. Include failed and cancelled trials
 in totals. Report raw samples below 20 warm trials, otherwise p50/p95.
 
-For an engineering control use a separate local harness with generated
-data only after independently verifying the same protected NAN path.
-Match roles, sizes, device conditions and direction. Investigate median
-large-transfer goodput below 70% of that TCP control. No comparable
-hardware control was available here. No raw TCP mode ships with the apps.
+Compare throughput only against a control on the same verified path with
+the same devices, roles and transfer sizes. The apps do not expose raw TCP.
 
 ## Desktop checks
 

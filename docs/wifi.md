@@ -22,10 +22,10 @@ Wi-Fi connection. Obtain explicit user approval before starting either side.
 Use `WifiAdapter::capabilities` for a dry probe. Available means the adapter
 can try. Check permission, hardware, policy and band again during acquisition.
 
-Choose BLE central/peripheral, Wi-Fi host/station, TCP listener/dialer and
-first payload sender separately. Normally the station dials and initiates
-Foctet. Either party can send first. In Apple peer mode choose one listener
-and one browser. Run the two endpoints concurrently in the foreground.
+Choose the BLE role independently of the Wi-Fi role. The host listens
+on TCP and the station dials and initiates Foctet. Either party can send
+first. In Apple peer mode choose one listener and one browser. Run both
+endpoints concurrently in the foreground.
 
 ## Minimal secure exchange
 
@@ -146,8 +146,9 @@ metadata. `ApplePeerEligible` and `ApplePeerLinkLocal` distinguish an
 eligible Apple path from one with a link-local peer address. Neither value
 proves the physical bearer. Injected backends default to `Unknown`.
 
-A local oversize error
-before sealing and a clean quota refusal allow another turn.
+A local oversize error before sealing and a clean quota refusal allow
+another turn. Other bulk failures retire the channel. Check `stats().terminal`
+for the cause.
 
 Stop on denial, lost path, expiry, mismatch, cancellation, uncertain I/O or
 missing COMPLETE. Explicitly close both peers or drop the owning future,
@@ -203,9 +204,8 @@ may outlive the app.
   operator has verified a suitable primary channel. Leaving it unset lets
   NetworkManager choose. The OS controls whether transmission is permitted.
 
-Linux and Windows use `netdev` for interface indices, operational state
-and address prefixes. IPv6 link-local sockets use the local interface
-index. Tentative, duplicate and deprecated addresses are excluded.
+Linux and Windows scope IPv6 link-local sockets to the local interface
+index and exclude tentative, duplicate and deprecated IPv6 addresses.
 
 Use `SystemDefault` for an automatic band. `Prefer5GHz` requests a band
 where the backend can select it. `Require5GHz` fails without positive local

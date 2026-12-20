@@ -19,7 +19,7 @@ be treated as a direct path by the application.
 | Windows / Ubuntu | Portable injected backend, conservative native diagnostics | Rust cross-checks only. No qualified public end-to-end integration. |
 | Browser | Facade builds without the native module | No NAN API. |
 
-See [device checks](nan-device-checks.md) for host setup, evidence and open gates.
+See [device checks](nan-device-checks.md) for host setup and test coverage.
 No device pair is certified. An SDK symbol, a successful probe or a service
 match alone cannot establish radio availability or throughput.
 
@@ -91,10 +91,11 @@ one APPLICATION_DATA TLV. No extra TCP length prefix is added.
 | 04 | CLOSE | Empty |
 | 05 | CLOSED | Empty |
 
-Both offers must be 4,096–262,144 bytes. The smaller cap wins. The
-ciphertext ceiling is 262,167 bytes including one type byte, six TLV bytes
-and a 16-byte tag. The publisher validates HELLO and flushes READY before
-returning. The subscriber verifies READY first. Reject unknown types, wrong
+Both offers must be 4,096–262,144 bytes. The smaller cap wins. After
+confirmation, the receiver checks the declared ciphertext length before
+reading the body. The limit is the negotiated cap plus 23 bytes (one type
+byte, six TLV bytes and a 16-byte tag). The publisher validates HELLO and
+flushes READY before returning. The subscriber verifies READY first. Reject unknown types, wrong
 states, trailing control bytes and repeated confirmation. A reader receiving
 CLOSE sends CLOSED and returns Closed. Concurrent CLOSE is mutual shutdown.
 Unexpected EOF is a failure. See [vectors](../test-vectors/nan-v1.json)
