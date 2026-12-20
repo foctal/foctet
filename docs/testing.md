@@ -16,6 +16,13 @@ advisories weekly.
 The manually triggered [release rehearsal](../.github/workflows/release-rehearsal.yml)
 adds API compatibility, packaging, WASM, and interoperability checks.
 
+## Temporary Wi-Fi
+
+Run `cargo test -p foctet-wifi --all-features --locked` and
+`cargo check -p foctet-fuzz --bin wifi_profile --locked`. The
+[device procedure](wifi-device-checks.md) separates real radio trials from
+simulation and the TCP benchmark.
+
 ## Wi-Fi Aware
 
 Run the following isolated checks without any Bluetooth dependencies.

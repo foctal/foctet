@@ -35,4 +35,7 @@ pub use foctet_storage_wire as storage_wire;
 /// Portable encrypted delivery and offline synchronization.
 #[cfg(feature = "sync")]
 pub use foctet_sync as sync;
+/// Experimental pinned channels over temporary Wi-Fi links.
+#[cfg(all(feature = "wifi", not(target_arch = "wasm32")))]
+pub use foctet_wifi as wifi;
 pub mod routing;

@@ -1,0 +1,3 @@
+-keep class org.foctet.wifi.FoctetWifi { *; }
+-keep class org.foctet.wifi.FoctetWifi$Paired { *; }
+-keepclasseswithmembernames class * { native <methods>; }

@@ -1,0 +1,103 @@
+name: Temporary Wi-Fi target checks
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libdbus-1-dev pkg-config
+      - run: cargo test -p foctet-wifi --all-features --locked
+      - run: cargo clippy -p foctet-wifi --all-targets --all-features --locked -- -D warnings
+      - run: cargo run -p foctet-wifi --features test-util --example wifi_bench --locked -- 1048576
+  portable:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+      - name: Isolated Wifi, MSRV and facade
+        run: |
+          sudo apt-get update && sudo apt-get install -y libdbus-1-dev pkg-config
+          rustup target add wasm32-unknown-unknown
+          rustup toolchain install 1.88.0 --profile minimal
+          python3 scripts/check-test-fixtures.py
+          cargo test -p foctet-wifi --no-default-features --locked
+          cargo test -p foctet-wifi --all-features --locked
+          cargo +1.88.0 test -p foctet-wifi --all-features --locked
+          cargo check -p foctet-wifi --examples --features native,ble --locked
+          cargo test -p foctet-wifi --features ble,test-util --locked
+          cargo doc -p foctet-wifi --all-features --no-deps --locked
+          cargo check -p foctet --no-default-features --locked
+          cargo check -p foctet --no-default-features --features wifi --locked
+          cargo check -p foctet --features wifi,wifi-ble --target wasm32-unknown-unknown --locked
+          cargo tree -p foctet --features wifi,wifi-ble --target wasm32-unknown-unknown --locked -e normal > "$RUNNER_TEMP/wasm"
+          if grep -qE 'foctet-(ble|wifi) ' "$RUNNER_TEMP/wasm"; then exit 1; fi
+          cargo check -p foctet-fuzz --bin wifi_profile --locked
+          cargo test -p foctet-transport --features runtime-futures --test conformance --locked
+      - name: Combined BLE, NAN and Wi-Fi
+        run: |
+          cargo check -p foctet --features wifi-ble,nan --locked
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+      - name: Build and lint the Android device app
+        run: |
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          rustup target add aarch64-linux-android
+          sdkmanager "platforms;android-37.0" "build-tools;37.0.0"
+          javac -cp "$ANDROID_HOME/platforms/android-37.0/android.jar" -d "$RUNNER_TEMP/wifi" foctet-wifi/android/FoctetWifi.java
+          bin="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$bin/aarch64-linux-android29-clang"
+          export CC_aarch64_linux_android="$CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER"
+          export AR_aarch64_linux_android="$bin/llvm-ar"
+          cargo build -p foctet-wifi --release --features native,ble --example wifi_mobile --target aarch64-linux-android --locked
+          "$bin/llvm-nm" -D --defined-only target/aarch64-linux-android/release/examples/libwifi_mobile.so > "$RUNNER_TEMP/exports"
+          for method in install event; do
+            grep -q " Java_org_foctet_wifi_FoctetWifi_${method}$" "$RUNNER_TEMP/exports"
+          done
+          for method in pin status start cancel; do
+            grep -q " Java_org_foctet_wifi_demo_MainActivity_${method}$" "$RUNNER_TEMP/exports"
+          done
+          curl -fsSL https://services.gradle.org/distributions/gradle-9.9.4-bin.zip -o "$RUNNER_TEMP/gradle.zip"
+          echo "b2e9488498a2495d12f499d55c9a16fc48b1961ef051d384e13276e333de9f9b  $RUNNER_TEMP/gradle.zip" | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/gradle.zip" -d "$RUNNER_TEMP"
+          "$RUNNER_TEMP/gradle-9.9.4/bin/gradle" -p foctet-wifi/examples/mobile/android assembleDebug assembleDebugAndroidTest lintDebug
+  ios:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+      - name: Type-check and link the unsigned iOS device app
+        env:
+          IPHONEOS_DEPLOYMENT_TARGET: '16.0'
+        run: |
+          rustup target add aarch64-apple-ios
+          brew list xcodegen >/dev/null 2>&1 || brew install xcodegen
+          cargo build -p foctet-wifi --release --features native,ble --example wifi_mobile --target aarch64-apple-ios --locked
+          lib=target/aarch64-apple-ios/release/examples/libwifi_mobile.a
+          nm -gU "$lib" > "$RUNNER_TEMP/exports"
+          for method in foctet_wifi_install foctet_wifi_event check_pin check_start check_cancel check_status; do
+            grep -q " _${method}$" "$RUNNER_TEMP/exports"
+          done
+          app=foctet-wifi/examples/mobile/ios
+          plutil -lint "$app/Info.plist" "$app/WifiCheck.entitlements"
+          xcrun --sdk iphoneos swiftc -typecheck -DDEBUG -parse-as-library -target arm64-apple-ios16.0 \
+            -sdk "$(xcrun --sdk iphoneos --show-sdk-path)" -import-objc-header "$app/Bridge.h" \
+            foctet-wifi/apple/FoctetWifi.swift "$app/WifiCheck.swift"
+          xcodegen generate --spec "$app/project.yml"
+          xcodebuild -project "$app/WifiCheck.xcodeproj" -scheme WifiCheck -configuration Release \
+            -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/dd" CODE_SIGNING_ALLOWED=NO build
+          rustup target add aarch64-apple-ios-sim
+          cargo build -p foctet-wifi --release --features native,ble --example wifi_mobile --target aarch64-apple-ios-sim --locked
+          xcodebuild -project "$app/WifiCheck.xcodeproj" -scheme WifiCheck -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' ARCHS=arm64 -derivedDataPath "$RUNNER_TEMP/ddsim" CODE_SIGNING_ALLOWED=NO build

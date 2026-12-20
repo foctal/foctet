@@ -14,6 +14,11 @@ Examples use fixed test keys; replace them with application-managed identities.
 | Archive/file encryption and split archive roundtrip | `foctet/examples/file_archive_roundtrip.rs` | Shows single-file and split archive creation plus restore |
 | Deterministic interoperability fixtures | `foctet/examples/gen_vectors.rs` | Regenerates the repository test vectors |
 
+## Temporary Wi-Fi
+
+See [Wi-Fi checks](wifi-device-checks.md) for the desktop `wifi_check`,
+mobile `wifi_mobile` and loopback-only `wifi_bench` examples.
+
 ## Direct connectivity field test
 
 Run two ICE endpoints and the pinned signaling service using the

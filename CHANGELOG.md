@@ -2,6 +2,8 @@
 
 ## [0.8.0]
 
+- Add experimental `foctet-wifi`, optional BLE provisioning and the native
+  `wifi` and `wifi-ble` facade features. Hardware qualification is incomplete.
 - Add experimental `foctet-nan` and the opt-in native `foctet::nan` facade.
   The [NAN profile](docs/nan.md) uses pinned Draft v0 streams with encrypted
   application confirmation. Android and Apple mobile hosts await physical

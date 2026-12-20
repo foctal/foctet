@@ -44,6 +44,15 @@ server-side disk encryption, and cloud-managed keys do not create this boundary.
 Code served by a malicious host can steal browser keys before encryption; client
 code integrity and endpoint security remain application responsibilities.
 
+## Temporary Wi-Fi
+
+An AP, group, associated station or Bonjour match grants no application
+authority. Authorize both signers separately, keep invitations confidential
+and bind consent to a fresh request. [Wi-Fi](wifi.md) checks pins again on
+TCP and confirms the invitation before releasing DATA. Assume the OS can
+retain network metadata. Apple peer mode requires explicit consent to
+potential LAN visibility and cannot establish physical proximity.
+
 ## Integration guides
 
 See [transport requirements](transport-matrix.md),

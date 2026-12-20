@@ -49,3 +49,11 @@ Exceeding a recoverable local configuration limit does not consume a sequence
 number or make an endpoint terminal. Authenticated protocol failures and
 receiver-side replay-capacity failures follow the terminal policy documented in
 [Error Handling](error-handling.md).
+
+## Temporary Wi-Fi
+
+[Wi-Fi v1](wifi.md) limits handoff messages to 512 bytes and DATA to
+262,144 bytes. The default is 65,536. Bulk chunks reserve one byte for the
+message type. Each lease has one pending 64 KiB I/O operation. The reference
+sink receives only a quota-checked stream. The peak bridge block
+size excludes application buffers, OS queues and other process memory.

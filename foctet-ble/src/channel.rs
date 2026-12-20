@@ -66,6 +66,9 @@ pub(crate) async fn open(
     initiator: bool,
 ) -> Result<BleChannel, BleError> {
     let config = auth.auth.into_session_auth();
+    let local = config
+        .local_identity_public_key()
+        .ok_or(BleError::Authentication)?;
     let invalid = |_| BleError::Authentication;
     let session = if initiator {
         let (mut session, hello) =
@@ -128,6 +131,8 @@ pub(crate) async fn open(
         live.write(CONFIRMED, &body).await?;
     }
     Ok(BleChannel {
+        local,
+        protocol: auth.protocol,
         live: Some(live),
         max,
         peer,
@@ -236,11 +241,17 @@ impl Live {
 /// A single-owner, ordered secure channel. Dropping an in-flight future
 /// discards the entire session, including the endpoint lease.
 pub struct BleChannel {
+    local: [u8; 32],
+    protocol: String,
     live: Option<Live>,
     max: usize,
     peer: AuthenticatedPeer,
 }
 impl BleChannel {
+    /// Local signer and application identifier used by this authenticated exchange.
+    pub fn local_binding(&self) -> ([u8; 32], &str) {
+        (self.local, &self.protocol)
+    }
     #[cfg(test)]
     pub(crate) fn rotation_due(&mut self) {
         self.live.as_mut().unwrap().usage.tx = MAX_BYTES / 2;

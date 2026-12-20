@@ -15,6 +15,9 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
+  wifi-targets:
+    uses: ./.github/workflows/wifi-targets.yml
+
   nan-targets:
     uses: ./.github/workflows/nan-targets.yml
 
