@@ -54,8 +54,8 @@ const server = createServer(async (req, res) => {
   }
 });
 
-server.listen(port, () => {
-  const url = `http://localhost:${port}${harnessPath}`;
+server.listen(port, "127.0.0.1", () => {
+  const url = `http://127.0.0.1:${port}${harnessPath}`;
   console.log(`foctet-wasm browser harness: ${url}`);
   console.log(`serving ${root}`);
   console.log("Ctrl+C to stop.");
