@@ -1,5 +1,4 @@
 //! A lost receipt can be recovered across authenticated direct, relay and sync paths.
-use foctet::routing::{Path, Policy, Requirements};
 use foctet_core::{IdentityKeyPair, PeerIdentity};
 use foctet_p2p::Exchange;
 use foctet_relay::{Circuit, Limits};
@@ -46,13 +45,6 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         })
         .await?;
     let bytes = env.to_bytes()?;
-    let mut routes = Requirements {
-        direct: true,
-        relay: true,
-        sync: true,
-        ..Default::default()
-    };
-    assert_eq!(Policy::Adaptive.select(routes), Some(Path::Direct));
     let listener = TcpListener::bind("127.0.0.1:0").await?;
     let addr = listener.local_addr()?;
     let exchange = Exchange::new(ns)?;
@@ -69,8 +61,6 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .await?;
     drop((tx, rx)); // Connection lost before the sender receives the receipt.
 
-    routes.direct = false;
-    assert_eq!(Policy::Adaptive.select(routes), Some(Path::Relay));
     // The in-process relay has two pre-authorized carriers. The daemon uses mTLS.
     let (a_io, mut left) = tokio::io::duplex(8192);
     let (b_io, mut right) = tokio::io::duplex(8192);
@@ -96,8 +86,6 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     drop((tx, rx));
     relay.await??;
 
-    routes.relay = false;
-    assert_eq!(Policy::Adaptive.select(routes), Some(Path::Sync));
     let mut gateway = Gateway::new(
         Memory::default(),
         ns,

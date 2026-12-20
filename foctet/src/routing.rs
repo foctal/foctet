@@ -60,6 +60,21 @@ impl Policy {
 mod tests {
     use super::*;
     #[test]
+    fn adaptive_falls_back_from_direct_to_relay_then_sync() {
+        let mut routes = Requirements {
+            direct: true,
+            relay: true,
+            sync: true,
+            ..Default::default()
+        };
+        assert_eq!(Policy::Adaptive.select(routes), Some(Path::Direct));
+        routes.direct = false;
+        assert_eq!(Policy::Adaptive.select(routes), Some(Path::Relay));
+        routes.relay = false;
+        assert_eq!(Policy::Adaptive.select(routes), Some(Path::Sync));
+    }
+
+    #[test]
     fn restrictions_hold_for_every_combination() {
         for mask in 0..32 {
             let r = Requirements {
