@@ -16,7 +16,7 @@ jobs:
           export JAVA_HOME="$JAVA_HOME_21_X64"
           export PATH="$JAVA_HOME/bin:$PATH"
           rustup target add aarch64-linux-android
-          sdkmanager "platforms;android-37.0" "build-tools;37.0.0"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;37.0.0"
           javac -cp "$ANDROID_HOME/platforms/android-37.0/android.jar" -d "$RUNNER_TEMP/nan" foctet-nan/android/FoctetNan.java
           bin="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
           export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$bin/aarch64-linux-android29-clang"
@@ -38,9 +38,10 @@ jobs:
         run: |
           export JAVA_HOME="$JAVA_HOME_21_X64"
           export PATH="$JAVA_HOME/bin:$PATH"
-          sdkmanager --list > "$RUNNER_TEMP/android-sdks"
+          sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          "$sdkmanager" --list > "$RUNNER_TEMP/android-sdks"
           if grep -Fq 'platforms;android-37.2 ' "$RUNNER_TEMP/android-sdks"; then
-            sdkmanager "platforms;android-37.2"
+            "$sdkmanager" "platforms;android-37.2"
             "$RUNNER_TEMP/gradle-9.9.4/bin/gradle" -p foctet-nan/examples/mobile/android -PnanOffloadProbe assembleDebugAndroidTest
           else
             echo "::notice::SDK 37.2 unavailable. Skipping the instrumentation-only pairing probe."
