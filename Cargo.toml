@@ -4,6 +4,7 @@ members = [
   "foctet",
   "foctet-core",
   "foctet-ble",
+  "foctet-nan",
   "foctet-http",
   "foctet-archive",
   "foctet-relay",

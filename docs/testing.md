@@ -16,6 +16,24 @@ advisories weekly.
 The manually triggered [release rehearsal](../.github/workflows/release-rehearsal.yml)
 adds API compatibility, packaging, WASM, and interoperability checks.
 
+## Wi-Fi Aware
+
+Run the following isolated checks without any Bluetooth dependencies.
+
+```sh
+cargo test -p foctet-nan --no-default-features --locked
+cargo test -p foctet-nan --all-features --locked
+cargo +1.88.0 test -p foctet-nan --all-features --locked
+cargo test --release -p foctet-nan --all-features --locked --example nan_echo -- --nocapture
+cargo clippy -p foctet-nan --all-targets --all-features --locked -- -D warnings
+cargo +nightly fuzz run nan_profile -- -runs=10000 -max_len=262145
+```
+
+Debug workload tests use 1 MiB per chunk size. The release test runs the
+full standard sweep over a bounded virtual stream. The [NAN workflow](../.github/workflows/nan-targets.yml)
+checks facade isolation, Android packaging and the unsigned iOS app. Follow
+[device checks](nan-device-checks.md) to qualify actual paths.
+
 ## BLE
 
 Linux native and workspace all-feature builds need `pkg-config` and

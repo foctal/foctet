@@ -2,6 +2,10 @@
 
 ## [0.8.0]
 
+- Add experimental `foctet-nan` and the opt-in native `foctet::nan` facade.
+  The [NAN profile](docs/nan.md) uses pinned Draft v0 streams with encrypted
+  application confirmation. Android and Apple mobile hosts await physical
+  [device qualification](docs/nan-device-checks.md).
 - Add experimental `foctet-ble` and the opt-in native `foctet::ble` facade.
   The provisional GATT profile carries pinned Draft v0 messages. See
   [BLE setup and hardware status](docs/ble.md) before enabling a role.

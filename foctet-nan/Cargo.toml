@@ -1,0 +1,46 @@
+[package]
+name = "foctet-nan"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Experimental pinned Foctet channels over Wi-Fi Aware"
+readme = "../docs/nan.md"
+
+[features]
+default = []
+native = ["dep:jni"]
+test-util = []
+
+[dependencies]
+foctet-core.workspace = true
+foctet-transport = { path = "../foctet-transport", version = "0.8.0", default-features = false, features = ["runtime-futures"] }
+thiserror.workspace = true
+async-channel = "2.5"
+futures-lite = { version = "2", default-features = false, features = ["std"] }
+futures-timer = "3"
+
+[target.'cfg(target_os = "android")'.dependencies]
+jni = { version = "0.21", optional = true }
+
+[dev-dependencies]
+blake3.workspace = true
+serde_json = "1"
+
+[[example]]
+name = "nan_probe"
+required-features = ["native"]
+
+[[example]]
+name = "nan_echo"
+test = true
+required-features = ["native"]
+
+[[example]]
+name = "nan_mobile"
+path = "examples/mobile/bridge.rs"
+crate-type = ["staticlib", "cdylib"]
+test = true
+required-features = ["native"]

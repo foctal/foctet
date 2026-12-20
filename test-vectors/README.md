@@ -10,6 +10,10 @@ This directory contains deterministic vectors for interoperability and regressio
 
 ## Files
 
+- `nan-v1.json` covers hexadecimal plaintext [NAN application records](../docs/nan.md)
+  before TLV encoding and encryption. HELLO and READY use `_foctet-nan._tcp`,
+  `echo/1` and 262,144 bytes. Every entry in `invalid` must fail structural
+  decoding. Channel tests separately enforce sequencing and local expectations.
 - `ble-v1.json` covers the provisional [BLE profile](../docs/ble.md). Values are
   hexadecimal. The two encrypted prefaces use the public shared secret and
   salt from `frame-v0.json`, key ID 7, stream 1, flags zero, sequence zero in

@@ -15,6 +15,9 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
+  nan-targets:
+    uses: ./.github/workflows/nan-targets.yml
+
   ble-targets:
     uses: ./.github/workflows/ble-targets.yml
 

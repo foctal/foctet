@@ -1170,6 +1170,7 @@ dependencies = [
  "foctet-archive",
  "foctet-ble",
  "foctet-core",
+ "foctet-nan",
  "foctet-p2p",
  "foctet-relay",
  "foctet-storage-wire",
@@ -1254,6 +1255,7 @@ dependencies = [
  "foctet-archive",
  "foctet-core",
  "foctet-http",
+ "foctet-nan",
  "foctet-p2p",
  "foctet-storage-wire",
  "foctet-sync",
@@ -1281,6 +1283,21 @@ dependencies = [
  "worker",
  "x25519-dalek",
  "zeroize",
+]
+
+[[package]]
+name = "foctet-nan"
+version = "0.8.0"
+dependencies = [
+ "async-channel",
+ "blake3",
+ "foctet-core",
+ "foctet-transport",
+ "futures-lite",
+ "futures-timer",
+ "jni 0.21.1",
+ "serde_json",
+ "thiserror 2.0.21",
 ]
 
 [[package]]

@@ -25,6 +25,7 @@ The wire format and APIs may change during `0.x`. See
 | `foctet-http` | HTTP body envelopes and protected request context |
 | `foctet-archive` | Single-file, split, and streaming encrypted archives |
 | `foctet-transport` | Byte-stream, message, and datagram adapters |
+| `foctet-nan` | Experimental pinned streams over Wi-Fi Aware through the native `nan` feature |
 | `foctet-ble` | Experimental pinned BLE messages via the native `ble` facade feature |
 | `foctet-wasm` | WebAssembly / TypeScript body and session APIs |
 | `foctet-storage` | Native SQL and remote Turso adapters (Rust 1.94) |

@@ -17,6 +17,9 @@ pub use foctet_archive as archive;
 #[cfg(all(feature = "ble", not(target_arch = "wasm32")))]
 pub use foctet_ble as ble;
 pub use foctet_core as core;
+/// Experimental pinned Wi-Fi Aware channels.
+#[cfg(all(feature = "nan", not(target_arch = "wasm32")))]
+pub use foctet_nan as nan;
 #[cfg(feature = "transport")]
 pub use foctet_transport as transport;
 

@@ -1,0 +1,17 @@
+name: NANDiagnostics
+targets:
+  NANDiagnostics:
+    type: application
+    platform: iOS
+    deploymentTarget: "26.0"
+    sources: [NANCheck.swift, Bridge.h]
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: org.foctet.nan.diagnostics
+      GENERATE_INFOPLIST_FILE: YES
+      INFOPLIST_KEY_UILaunchScreen_Generation: YES
+      INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+      SUPPORTS_MACCATALYST: NO
+      SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) NAN_DIAGNOSTICS_ONLY"
+      SWIFT_VERSION: '5.0'
+      SWIFT_OBJC_BRIDGING_HEADER: Bridge.h
+      OTHER_LDFLAGS: '$(inherited) "$(SRCROOT)/../../../../target/aarch64-apple-ios/release/examples/libnan_mobile.a" -framework WiFiAware -framework Security'
