@@ -32,9 +32,9 @@ impl Daemon {
 
 fn addresses(bind: SocketAddr, interface: Option<IpAddr>) -> Result<Vec<SocketAddr>, Error> {
     let mut ips = if bind.ip().is_unspecified() {
-        if_addrs::get_if_addrs()?
-            .into_iter()
-            .map(|i| i.ip())
+        netdev::get_interfaces()
+            .iter()
+            .flat_map(netdev::Interface::ip_addrs)
             .collect()
     } else {
         vec![bind.ip()]
@@ -56,6 +56,13 @@ fn addresses(bind: SocketAddr, interface: Option<IpAddr>) -> Result<Vec<SocketAd
         .collect();
     check_addresses(&addresses)?;
     Ok(addresses)
+}
+
+#[test]
+fn wildcard_listener_advertises_only_the_selected_interface() {
+    let bind = SocketAddr::from(([0, 0, 0, 0], 1234));
+    let selected = SocketAddr::from(([127, 0, 0, 1], bind.port()));
+    assert_eq!(addresses(bind, Some(selected.ip())).unwrap(), [selected]);
 }
 
 /// A live advertisement. Dropping it stops refreshing and withdraws the service.

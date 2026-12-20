@@ -19,7 +19,7 @@ serde_json = "1"
 getrandom.workspace = true
 
 mdns-sd = { version = "0.22.1", optional = true, default-features = false, features = ["async"] }
-if-addrs = { version = "0.15", optional = true }
+netdev = { workspace = true, optional = true }
 base64 = { version = "0.22", optional = true }
 rice-proto = { version = "0.4.3", optional = true, default-features = false, features = ["std"] }
 rice-stun-types = { version = "0.4.3", optional = true }
@@ -29,7 +29,7 @@ igd-next = { version = "0.18", optional = true, default-features = false, featur
 
 [features]
 default = []
-lan = ["dep:mdns-sd", "dep:if-addrs", "dep:base64", "dep:hex"]
+lan = ["dep:mdns-sd", "dep:netdev", "dep:base64", "dep:hex"]
 ice = ["udp-quic", "dep:rice-proto", "dep:rice-stun-types", "dep:stun-proto"]
 port-mapping = ["dep:crab_nat", "dep:igd-next"]
 udp = ["dep:stun-types"]
