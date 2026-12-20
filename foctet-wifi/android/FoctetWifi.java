@@ -127,9 +127,15 @@ public final class FoctetWifi {
             if (stopped) return;
             stopped = true;
             close(listener); close(socket); io.shutdownNow();
-            if (callback != null) try { cm.unregisterNetworkCallback(callback); } catch (RuntimeException ignored) {}
-            if (reservation != null) reservation.close();
-            if (channel == null) { active = null; event(key, 7, 0, null); return; }
+            if (callback != null) {
+                try { cm.unregisterNetworkCallback(callback); }
+                catch (RuntimeException e) { cleanupFailed = true; }
+            }
+            if (reservation != null) {
+                try { reservation.close(); }
+                catch (RuntimeException e) { cleanupFailed = true; }
+            }
+            if (channel == null) { finish(); return; }
             // A service reset may swallow a pending callback. Bound the
             // recovery window and report incomplete cleanup to the owner.
             queue.postDelayed(() -> {
@@ -156,7 +162,10 @@ public final class FoctetWifi {
         void finish() {
             if (this == active) {
                 active = null;
-                try { channel.close(); } catch (RuntimeException e) { cleanupFailed = true; }
+                if (channel != null) {
+                    try { channel.close(); }
+                    catch (RuntimeException e) { cleanupFailed = true; }
+                }
                 event(key, cleanupFailed ? -13 : 7, 0, null);
             }
         }
@@ -174,7 +183,10 @@ public final class FoctetWifi {
                     fail(reason == ERROR_INCOMPATIBLE_MODE ? -7 : reason == ERROR_TETHERING_DISALLOWED ? -3 : reason == ERROR_NO_CHANNEL ? -4 : -8);
                 }
                 @Override public void onStarted(WifiManager.LocalOnlyHotspotReservation r) {
-                    if (!live()) { r.close(); return; }
+                    if (!live()) {
+                        try { r.close(); } catch (RuntimeException ignored) {}
+                        return;
+                    }
                     reservation = r;
                     try {
                         String name, pass;
