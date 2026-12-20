@@ -140,6 +140,7 @@ impl Lease {
         cfg: Option<DiscoveryConfig>,
     ) -> Result<Arc<Self>, NanError> {
         static NEXT: AtomicU64 = AtomicU64::new(1);
+        #[allow(deprecated)] // try_update is newer than Rust 1.88.
         let key = NEXT
             .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_add(1))
             .map_err(|_| NanError::NoResources)?;

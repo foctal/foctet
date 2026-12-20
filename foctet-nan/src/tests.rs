@@ -210,6 +210,38 @@ fn lifecycle() {
     })
 }
 #[test]
+fn reject_authenticated_data_on_the_wrong_stream_or_with_flags() {
+    block_on(async {
+        for (stream, flags) in [(2, 0), (1, foctet_core::frame::flags::ACK_REQUIRED)] {
+            let (mut x, mut y, _) = connected(1024, 4096).await;
+            let mut sender = x
+                .wire
+                .take()
+                .unwrap()
+                .into_core_channel()
+                .with_app_stream_id(stream)
+                .with_app_flags(flags);
+            sender.send_data(&[3, 42]).await.unwrap();
+            assert_eq!(y.recv().await, Err(NanError::Malformed));
+            assert_eq!(y.recv().await, Err(NanError::Closed));
+        }
+    })
+}
+
+#[test]
+fn reject_oversize_header_without_waiting_for_the_body() {
+    block_on(async {
+        let (_sender, mut receiver, link) = connected(1024, 4096).await;
+        let header = foctet_core::FrameHeader::new(0, 1, 0, 1, 1, 4096 + 23 + 1);
+        link.inject(false, &header.encode());
+        assert_eq!(
+            poll_once(receiver.recv()).await,
+            Some(Err(NanError::TooLarge))
+        );
+    })
+}
+
+#[test]
 fn reject_non_profile_frames() {
     block_on(async {
         for tlvs in [

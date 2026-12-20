@@ -67,7 +67,11 @@ async fn write(w: &mut Wire, r: Record<'_>) -> Result<(), NanError> {
     w.send_application(&r.encode()?).await.map_err(map_error)
 }
 async fn read(w: &mut Wire) -> Result<Vec<u8>, NanError> {
-    let mut list = w.core_channel_mut().recv_tlvs().await.map_err(map_error)?;
+    let mut list = w
+        .core_channel_mut()
+        .recv_tlvs_for(1, 0)
+        .await
+        .map_err(map_error)?;
     if list.len() != 1 || list[0].typ != tlv_type::APPLICATION_DATA {
         return Err(NanError::Malformed);
     }
@@ -177,6 +181,7 @@ pub(crate) async fn open(
     .await
     .map_err(|e| lease.cause().unwrap_or(e))?;
     metrics.lock().unwrap().confirmation = start.elapsed();
+    wire.framed_mut().set_max_ciphertext_len(max + 1 + 6 + 16);
     Ok(NanChannel {
         wire: Some(wire),
         peer,
