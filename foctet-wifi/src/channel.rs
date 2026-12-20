@@ -256,6 +256,10 @@ impl WifiChannel {
         }
         stats
     }
+    pub(crate) fn retire(&mut self, error: WifiError) {
+        self.lease.stop(error);
+        self.metrics.lock().unwrap().terminal.get_or_insert(error);
+    }
     fn finish<T>(
         &mut self,
         wire: Wire,
@@ -268,8 +272,7 @@ impl WifiChannel {
             }
             Err(e) => {
                 let cause = self.lease.cause().unwrap_or(e);
-                self.lease.stop(cause);
-                self.metrics.lock().unwrap().terminal = Some(cause);
+                self.retire(cause);
                 Err(cause)
             }
         }

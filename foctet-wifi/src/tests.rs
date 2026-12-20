@@ -105,6 +105,8 @@ fn quota_and_truncation() {
         )
         .await;
         assert_eq!(x.unwrap_err(), WifiError::Quota);
+        assert_eq!(a.stats().terminal, None);
+        assert_eq!(b.stats().terminal, None);
         assert_eq!(y.unwrap_err(), WifiError::Quota);
         let (x, y) = zip(
             bulk::send(&mut a, &mut &[][..], 2),
@@ -112,6 +114,7 @@ fn quota_and_truncation() {
         )
         .await;
         assert_eq!(x.unwrap_err(), WifiError::UnexpectedEof);
+        assert_eq!(a.stats().terminal, Some(WifiError::UnexpectedEof));
         assert!(y.is_err());
     })
 }
@@ -282,6 +285,26 @@ fn expiry_late_events_and_cancellation() {
     })
 }
 #[test]
+fn stalled_join_releases_station_at_expiry() {
+    block_on(async {
+        let (host, station, control) = testing::controlled(64, 65536);
+        let (listener, mut offer) = invite(&host).await;
+        drop(listener);
+        offer.deadline = Instant::now() + Duration::from_millis(200);
+        let mut joining = Box::pin(station.join(offer, Default::default(), auth(2, 1)));
+        assert!(poll_once(joining.as_mut()).await.is_none());
+        assert!(control.port(true).is_some());
+
+        // Keep the future alive without polling it while the invitation expires.
+        let limit = Instant::now() + Duration::from_secs(3);
+        while control.port(true).is_some() && Instant::now() < limit {
+            Delay::new(Duration::from_millis(10)).await;
+        }
+        assert!(control.port(true).is_none());
+        assert_eq!(joining.await.err(), Some(WifiError::Expired));
+    })
+}
+#[test]
 fn malformed_frame_retires_channel() {
     block_on(async {
         let (a, b, c) = testing::controlled(65536, 65536);
@@ -294,31 +317,43 @@ fn malformed_frame_retires_channel() {
 }
 
 #[test]
-fn malicious_peer_headers_and_duplicate_tlvs() {
+fn reject_authenticated_data_on_the_wrong_stream_or_with_flags() {
     block_on(async {
-        for wrong_header in [true, false] {
+        for (stream, flags) in [(2, 0), (1, foctet_core::frame::flags::ACK_REQUIRED)] {
             let (a, b) = testing::pair();
             let (mut x, mut y) = open(a, b).await;
-            if wrong_header {
-                x.send(b"wrong header").await.unwrap();
-                let stream = y.wire.as_mut().unwrap().core_channel_mut();
-                assert!(stream.recv_tlvs_for(2, 0).await.is_err());
-                assert!(stream.recv_tlvs().await.is_err());
-            } else {
-                let tlv = foctet_core::Tlv::application_data(&[3]).unwrap();
-                x.wire
-                    .as_mut()
-                    .unwrap()
-                    .core_channel_mut()
-                    .send_tlvs(&[tlv.clone(), tlv])
-                    .await
-                    .unwrap();
-                assert_eq!(y.recv().await, Err(WifiError::Malformed));
-                assert_eq!(y.recv().await, Err(WifiError::Closed));
-            }
+            let mut sender = x
+                .wire
+                .take()
+                .unwrap()
+                .into_core_channel()
+                .with_app_stream_id(stream)
+                .with_app_flags(flags);
+            sender.send_data(&[3, 42]).await.unwrap();
+            assert_eq!(y.recv().await, Err(WifiError::Malformed));
+            assert_eq!(y.recv().await, Err(WifiError::Closed));
         }
     })
 }
+
+#[test]
+fn reject_duplicate_application_tlvs() {
+    block_on(async {
+        let (a, b) = testing::pair();
+        let (mut x, mut y) = open(a, b).await;
+        let tlv = foctet_core::Tlv::application_data(&[3]).unwrap();
+        x.wire
+            .as_mut()
+            .unwrap()
+            .core_channel_mut()
+            .send_tlvs(&[tlv.clone(), tlv])
+            .await
+            .unwrap();
+        assert_eq!(y.recv().await, Err(WifiError::Malformed));
+        assert_eq!(y.recv().await, Err(WifiError::Closed));
+    })
+}
+
 #[test]
 fn strict_band_and_cancelled_lease() {
     block_on(async {
@@ -380,6 +415,7 @@ fn verification_requires_complete_and_a_working_sink() {
         )
         .await;
         assert_eq!(received.unwrap_err(), WifiError::Io);
+        assert_eq!(y.stats().terminal, Some(WifiError::Io));
         assert!(sent.is_err());
         assert_eq!(y.recv().await, Err(WifiError::Closed));
 
@@ -462,7 +498,13 @@ fn cancelled_sink_and_progress_accounting() {
                 )
                 .await;
                 drop(pending);
+                assert_eq!(b.stats().terminal, Some(WifiError::Cancelled));
                 assert_eq!(b.recv().await, Err(WifiError::Closed));
+                assert_eq!(
+                    bulk::receive(&mut b, &mut io::sink(), 1).await.err(),
+                    Some(WifiError::Closed)
+                );
+                assert_eq!(b.stats().terminal, Some(WifiError::Cancelled));
             },
         )
         .await;

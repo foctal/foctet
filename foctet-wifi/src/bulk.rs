@@ -43,17 +43,20 @@ impl<'a> Transfer<'a> {
         if channel.protocol != PROTOCOL {
             return Err(WifiError::ProtocolMismatch);
         }
+        if channel.wire.is_none() {
+            return Err(WifiError::Closed);
+        }
         Ok(Self {
             channel,
             complete: false,
         })
     }
-    fn finish(mut self, start: Instant, n: u64) -> Measurement {
-        self.complete = true;
-        Measurement {
-            verified_bytes: n,
-            elapsed: start.elapsed(),
+    fn finish(mut self, result: Result<Measurement>) -> Result<Measurement> {
+        match result {
+            Ok(_) | Err(WifiError::Quota) => self.complete = true,
+            Err(error) => self.channel.retire(error),
         }
+        result
     }
 }
 pub async fn send(
@@ -70,18 +73,27 @@ pub async fn send_with_progress(
     ch: &mut WifiChannel,
     source: &mut (impl AsyncRead + Unpin),
     total: u64,
-    mut progress: impl FnMut(u64),
+    progress: impl FnMut(u64),
 ) -> Result<Measurement> {
     let id = profile::random()?;
-    let mut t = Transfer::begin(ch)?;
-    let ch = &mut *t.channel;
+    let transfer = Transfer::begin(ch)?;
+    let result = send_inner(transfer.channel, source, total, progress, id).await;
+    transfer.finish(result)
+}
+
+async fn send_inner(
+    ch: &mut WifiChannel,
+    source: &mut (impl AsyncRead + Unpin),
+    total: u64,
+    mut progress: impl FnMut(u64),
+    id: [u8; 16],
+) -> Result<Measurement> {
     let mut end = message(1, &id);
     end.extend(total.to_be_bytes());
     let start = Instant::now();
     ch.send(&end).await?;
     let reply = ch.recv().await?;
     if reply == message(6, &id) {
-        t.complete = true;
         return Err(WifiError::Quota);
     }
     if reply != message(2, &id) {
@@ -111,7 +123,10 @@ pub async fn send_with_progress(
     if ch.recv().await? != end {
         return Err(Integrity);
     }
-    Ok(t.finish(start, total))
+    Ok(Measurement {
+        verified_bytes: total,
+        elapsed: start.elapsed(),
+    })
 }
 pub async fn receive(
     ch: &mut WifiChannel,
@@ -127,10 +142,19 @@ pub async fn receive_with_progress(
     ch: &mut WifiChannel,
     sink: &mut (impl AsyncWrite + Unpin),
     quota: u64,
+    progress: impl FnMut(u64),
+) -> Result<Measurement> {
+    let transfer = Transfer::begin(ch)?;
+    let result = receive_inner(transfer.channel, sink, quota, progress).await;
+    transfer.finish(result)
+}
+
+async fn receive_inner(
+    ch: &mut WifiChannel,
+    sink: &mut (impl AsyncWrite + Unpin),
+    quota: u64,
     mut progress: impl FnMut(u64),
 ) -> Result<Measurement> {
-    let mut t = Transfer::begin(ch)?;
-    let ch = &mut *t.channel;
     let mut end = ch.recv().await?;
     if parse(&end)? != 1 {
         return Err(Malformed);
@@ -139,7 +163,6 @@ pub async fn receive_with_progress(
     let id = &end[1..17];
     if total > quota {
         ch.send(&message(6, id)).await?;
-        t.complete = true;
         return Err(WifiError::Quota);
     }
     ch.send(&message(2, id)).await?;
@@ -179,7 +202,6 @@ pub async fn receive_with_progress(
     let elapsed = start.map_or(Duration::ZERO, |s| s.elapsed());
     end[0] = 5;
     ch.send(&end).await?;
-    t.complete = true;
     Ok(Measurement {
         verified_bytes: total,
         elapsed,

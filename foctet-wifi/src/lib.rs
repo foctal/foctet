@@ -129,6 +129,7 @@ impl WifiAdapter {
             return Err(WifiError::Expired);
         }
         let lease = Lease::start(self, Mode::Join(method, cfg, offer.link))?;
+        lease.expire_at(offer.deadline)?;
         timed(Phase::Offering, remaining, async {
             timed(
                 Phase::Consent,
