@@ -23,18 +23,26 @@ facade. Native stream adapters use Tokio. No features are enabled by default.
 
 | Feature | Module | Backend | Shapes |
 | --- | --- | --- | --- |
-| `transport-muxtls` | `muxtls` | muxtls 0.5 | Byte stream |
-| `transport-websock` | `websock` | websock-proto 0.7 | Backend-neutral messages (native/browser/Worker bridges) |
-| `transport-websock-mux` | `websock` | websock-tungstenite-mux 0.7 | Native byte stream |
+| `transport-muxtls` | `muxtls` | muxtls 0.6 | Byte stream |
+| `transport-auto` | `native` | Quion 0.4 and muxtls 0.6 | Authenticated single-stream client |
+| `transport-websock` | `websock` | websock-proto 0.7.1 | Backend-neutral messages (native/browser/Worker bridges) |
+| `transport-websock-mux` | `websock` | websock-tungstenite-mux 0.7.1 | Native byte stream |
 | `transport-quinn` | `quinn` | Quinn 0.11 | Byte stream, datagram |
-| `transport-quion` | `quion` | Quion 0.3.1 | Byte stream, datagram |
-| `transport-webtrans` | `webtrans` | webtrans 0.7, Quinn backend | Native byte stream, datagram |
-| `transport-webtrans-quion` | `webtrans_quion` | webtrans 0.7, Quion backend | Native byte stream, datagram |
+| `transport-quion` | `quion` | Quion 0.4 | Byte stream, datagram |
+| `transport-webtrans` | `webtrans` | webtrans 0.8, Quinn backend | Native byte stream, datagram |
+| `transport-webtrans-quion` | `webtrans_quion` | webtrans 0.8, Quion backend | Native byte stream, datagram |
 | `transport-webtrans-browser` | `webtrans_browser` | Browser WebTransport API | Browser datagram |
 
 The two native WebTransport features are additive: enabling both keeps
 `webtrans` on Quinn and exposes Quion through `webtrans_quion`. Applications use
 `webtrans::quion::{ClientBuilder, ServerBuilder}` for Quion-backed sessions.
+
+The direct Quion and WebTransport adapters share Quion 0.4. When passing
+connections or transport settings across crate boundaries, upgrade direct
+dependencies to `webtrans = "0.8"` and `quion = "0.4"` together. For a
+Quion-only WebTransport client, disable the default features of `webtrans`
+and enable its `quion` feature.
+The native LAN, ICE and relay features do not enable WebTransport.
 
 For direct Quion connections, select `quion/rustls-ring` or
 `quion/rustls-aws-lc-rs` in the application's dependencies. Foctet enables
@@ -57,6 +65,12 @@ shared terminal-error and rekey handling.
   reduced or the transport reports a usable maximum.
 
 ## Server admission
+
+Tokio stream adapters apply the default ten-second Foctet handshake deadline
+after opening or accepting the stream. Enable the runtime's time driver.
+For a custom deadline, use the `TokioTransportBuilder` methods ending in
+`_with_auth_and_timeout`. Bound connection setup and waits for incoming
+streams separately. Discard a stream after an incomplete handshake.
 
 Before expensive handshake work, apply both `HandshakeRateLimiter` and
 `HandshakeConcurrencyLimiter`. Raw UDP listeners must validate a source address

@@ -50,8 +50,11 @@ mod error;
 #[cfg(feature = "runtime-futures")]
 mod futures;
 pub mod message;
+#[cfg(feature = "transport-auto")]
+pub mod native;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod rate_limit;
+pub mod selection;
 pub mod shape;
 #[cfg(feature = "runtime-tokio")]
 mod tokio;
