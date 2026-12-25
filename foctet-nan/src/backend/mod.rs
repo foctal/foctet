@@ -100,7 +100,6 @@ impl Port {
             if let Some((tx, _)) = self.0.started.get() {
                 tx.close();
             }
-            self.0.found.close();
             self.0.caps.close();
             self.0.paired.close();
             self.0.path.close();
@@ -220,10 +219,22 @@ impl Lease {
         self.port.check()?;
         Ok(item)
     }
+    async fn discovery_event<T>(&self, rx: &Receiver<T>) -> Result<T, NanError> {
+        if self.state.load(Ordering::Acquire) == DISCOVERING
+            && self.port.check().is_ok()
+            && let Ok(event) = self.receive(rx).await
+            && self.state.load(Ordering::Acquire) == DISCOVERING
+        {
+            return Ok(event);
+        }
+        // Selection transfers the session to the link. Otherwise discovery
+        // ends only after stop returns, even for a queued event or a late poll.
+        self.port.0.found.closed().await;
+        Err(self.cause().unwrap_or(NanError::StalePeer))
+    }
     pub async fn registered(&self) -> Result<(), NanError> {
         if let Some((_, rx)) = self.port.0.started.get() {
-            self.port.check()?;
-            self.receive(rx).await?;
+            self.discovery_event(rx).await?;
         }
         Ok(())
     }
@@ -231,10 +242,7 @@ impl Lease {
         self.receive(&self.caps).await
     }
     pub async fn next(&self) -> Result<u64, NanError> {
-        if self.state.load(Ordering::Acquire) != DISCOVERING {
-            return Err(self.cause().unwrap_or(NanError::StalePeer));
-        }
-        self.receive(&self.found).await
+        self.discovery_event(&self.found).await
     }
     pub fn select(&self, id: u64) -> Result<(), NanError> {
         if self.start.elapsed() >= self.window {
@@ -281,6 +289,7 @@ impl Lease {
     fn shutdown(&self, reason: NanError) {
         self.port.fail(reason);
         self.session.stop();
+        self.port.0.found.close();
     }
     pub fn cause(&self) -> Option<NanError> {
         self.port.0.failure.get().copied()

@@ -293,6 +293,68 @@ fn loss_and_simultaneous_close() {
 }
 
 #[test]
+fn discovery_expiry_waits_for_backend_stop() {
+    use backend::{Mode, Port, Session};
+    use std::sync::{Mutex, mpsc};
+
+    struct PausedStop {
+        stopping: mpsc::Sender<()>,
+        resume: Mutex<mpsc::Receiver<()>>,
+    }
+    impl Backend for Arc<PausedStop> {
+        fn start(&self, _: Mode, _: &str, _: Port) -> Result<Box<dyn Session>, NanError> {
+            Ok(Box::new(self.clone()))
+        }
+    }
+    impl Session for Arc<PausedStop> {
+        fn select(&self, _: u64) -> Result<(), NanError> {
+            unreachable!()
+        }
+        fn read(&self, _: u64) -> Result<(), NanError> {
+            unreachable!()
+        }
+        fn write(&self, _: u64, _: &[u8]) -> Result<(), NanError> {
+            unreachable!()
+        }
+        fn stop(&self) {
+            self.stopping.send(()).unwrap();
+            self.resume
+                .lock()
+                .unwrap()
+                .recv_timeout(Duration::from_secs(5))
+                .unwrap();
+        }
+    }
+
+    block_on(async {
+        let (stopping, entered) = mpsc::channel();
+        let (resume, gate) = mpsc::channel();
+        let adapter = NanAdapter::new(Arc::new(PausedStop {
+            stopping,
+            resume: Mutex::new(gate),
+        }));
+        let mut scan = adapter.subscribe(Default::default()).await.unwrap();
+        let lease = scan.lease.clone();
+        let expiring = lease.clone();
+        let mut next = std::pin::pin!(scan.next());
+        assert!(poll_once(next.as_mut()).await.is_none());
+        let timer = std::thread::spawn(move || {
+            expiring.cancel_discovery(NanError::Timeout(Phase::Discovery));
+        });
+        entered.recv_timeout(Duration::from_secs(5)).unwrap();
+        let pending = poll_once(next.as_mut()).await.is_none();
+        let late = poll_once(lease.next()).await.is_none();
+        resume.send(()).unwrap();
+        timer.join().unwrap();
+        assert!(
+            pending && late,
+            "discovery ended while the backend was still stopping"
+        );
+        assert!(next.await.unwrap().is_none());
+    });
+}
+
+#[test]
 fn deadlines_and_admission() {
     block_on(async {
         let (a, b, control) = testing::controlled(256, 65536);
@@ -508,10 +570,8 @@ fn deferred_discovery_requires_registration_and_cancels_on_drop() {
         let current = rx.recv().await.unwrap();
         current.fail(NanError::UndeclaredService);
         assert_eq!(publish.await.err(), Some(NanError::UndeclaredService));
-        // The failure watcher may be completing shutdown on another thread.
-        stops
-            .recv_timeout(std::time::Duration::from_secs(2))
-            .unwrap();
+        // Registration failure must also wait for the backend to stop.
+        stops.try_recv().unwrap();
         let mut subscribe = std::pin::pin!(a.subscribe(Default::default()));
         assert!(poll_once(subscribe.as_mut()).await.is_none());
         rx.recv().await.unwrap().registered();
