@@ -12,7 +12,8 @@ below. For examples with command-line options, use `-- --help` to list them.
 | [`muxtls_split`](muxtls_split.rs) | `transport-muxtls` | Loopback streams using Foctet sessions established in process |
 | [`udp_datagram_split`](udp_datagram_split.rs) | `runtime-tokio` | UDP datagrams with a TCP handshake/control channel |
 | [`websock_message_server`](websock_message_server.rs) | `runtime-tokio,transport-websock` | Raw WebSocket messages, including browser interoperability |
-| [`webtrans_datagram_split`](webtrans_datagram_split.rs) | `transport-webtrans` | WebTransport datagrams, including browser interoperability |
+| [`webtrans_datagram_split`](webtrans_datagram_split.rs) | `transport-webtrans` | WebTransport datagrams over Quinn, including browser interoperability |
+| [`webtrans_quion_datagram_split`](webtrans_quion_datagram_split.rs) | `transport-webtrans-quion` | WebTransport datagrams over Quion, including browser interoperability |
 
 Start with an authenticated loopback connection:
 
@@ -75,7 +76,11 @@ cargo run -p foctet-transport --example websock_message_server \
 
 Open `http://127.0.0.1:8011/examples/browser/websocket.html`.
 
-For WebTransport, generate the development certificate as above, then run:
+From `foctet-wasm/examples/browser`, run `npm run test:webtransport` for
+Quinn or `npm run test:webtransport -- --quion` for Quion. Both exercise
+the same browser exchange, including rekeying, loss and reordered replies.
+
+For manual testing, generate the development certificate as above, then run
 
 ```bash
 cargo run -p foctet-transport --example webtrans_datagram_split \

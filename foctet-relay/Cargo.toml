@@ -18,9 +18,14 @@ tokio-rustls = { version = "0.26", default-features = false, features = ["ring"]
 hex = { version = "0.4", optional = true }
 sha2 = { workspace = true, optional = true }
 
+muxtls = { workspace = true, optional = true }
+quion = { workspace = true, features = ["runtime-tokio", "rustls-ring"], optional = true }
+
 [features]
+dual-client = ["foctet-transport/transport-auto"]
+dual-server = ["server", "dep:muxtls", "dep:quion"]
 default = []
-server = ["dep:tokio-rustls", "dep:hex", "dep:sha2", "foctet-transport/server-signals", "tokio/rt-multi-thread"]
+server = ["tokio/fs", "dep:tokio-rustls", "dep:hex", "dep:sha2", "foctet-transport/server-signals", "tokio/rt-multi-thread"]
 
 [[bin]]
 name = "foctet-relayd"

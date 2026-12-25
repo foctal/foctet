@@ -58,9 +58,11 @@ cargo run -p foctet --example secure_channel_sync
 - `foctet-transport/examples/websock_message_server.rs` (`--features "runtime-tokio transport-websock"`) —
   native raw-WebSocket message responder; counterpart for the browser WASM SDK
   (`foctet-wasm/examples/browser/websocket.html`)
-- `foctet-transport/examples/webtrans_datagram_split.rs` (`--features "runtime-tokio transport-webtrans"`) —
-  native WebTransport responder (handshake over a stream, data over datagrams);
-  counterpart for the browser page (`foctet-wasm/examples/browser/webtransport.html`)
+- `foctet-transport/examples/webtrans_datagram_split.rs` (`--features transport-webtrans`) — WebTransport over Quinn
+- `foctet-transport/examples/webtrans_quion_datagram_split.rs` (`--features transport-webtrans-quion`) — WebTransport over Quion
+
+Both WebTransport datagram examples authenticate over a bidirectional stream
+and exchange encrypted datagrams with `foctet-wasm/examples/browser/webtransport.html`.
 
 Most examples use pinned identities and exchange the Foctet handshake over the
 transport. `muxtls_split` instead establishes test sessions in process before

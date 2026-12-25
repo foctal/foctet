@@ -18,6 +18,7 @@ serde = { version = "1", features = ["derive"] }
 serde_json.workspace = true
 getrandom.workspace = true
 
+sha2 = { workspace = true, optional = true }
 mdns-sd = { version = "0.22.1", optional = true, default-features = false, features = ["async"] }
 netdev = { workspace = true, optional = true }
 base64 = { version = "0.22", optional = true }
@@ -29,7 +30,9 @@ igd-next = { version = "0.18", optional = true, default-features = false, featur
 
 [features]
 default = []
-lan = ["dep:mdns-sd", "dep:netdev", "dep:base64", "dep:hex"]
+lan-auto = ["lan", "foctet-transport/transport-auto"]
+lan = ["dep:sha2", "dep:mdns-sd", "dep:netdev", "dep:base64", "dep:hex"]
+ice-quion = ["udp-quion", "quion/rustls-ring", "dep:rice-proto", "dep:rice-stun-types", "dep:stun-proto"]
 ice = ["udp-quic", "dep:rice-proto", "dep:rice-stun-types", "dep:stun-proto"]
 port-mapping = ["dep:crab_nat", "dep:igd-next"]
 udp = ["dep:stun-types"]
@@ -61,7 +64,8 @@ version = "2.0.5"
 optional = true
 
 [dev-dependencies]
-quion = { version = "0.3.1", default-features = false, features = ["rustls-ring"] }
+muxtls.workspace = true
+quion = { workspace = true, features = ["rustls-ring"] }
 tokio = { version = "1.54.1", features = ["process"] }
 rcgen = "0.14"
 rustls = { version = "0.23.46", default-features = false, features = ["ring","std"] }
@@ -72,8 +76,7 @@ name = "p2p_workload"
 harness = false
 
 [dependencies.quion]
-version = "0.3.1"
-default-features = false
+workspace = true
 features = ["runtime-tokio","datagram"]
 optional = true
 
