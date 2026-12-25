@@ -7,6 +7,9 @@ import { chromium } from "playwright-core";
 const browserDir = resolve(import.meta.dirname);
 const repoDir = resolve(browserDir, "../../..");
 const wasmDir = resolve(browserDir, "../..");
+const quion = process.argv.includes("--quion");
+const example = quion ? "webtrans_quion_datagram_split" : "webtrans_datagram_split";
+const feature = quion ? "transport-webtrans-quion" : "transport-webtrans";
 const children = [];
 let browser;
 
@@ -62,14 +65,15 @@ try {
       "-p",
       "foctet-transport",
       "--example",
-      "webtrans_datagram_split",
+      example,
+      "--locked",
       "--features",
-      "runtime-tokio transport-webtrans",
+      feature,
     ],
     repoDir,
   );
   start(
-    resolve(repoDir, process.env.CARGO_TARGET_DIR ?? "target", "debug/examples/webtrans_datagram_split"),
+    resolve(repoDir, process.env.CARGO_TARGET_DIR ?? "target", `debug/examples/${example}`),
     [
       "--role",
       "server",

@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased
+
+- Update direct adapters to Quion 0.4 and muxtls 0.6. Applications passing
+  connection types into these adapters need the corresponding crate versions.
+- Upgrade to webtrans 0.8 and websock 0.7.1. The Quion WebTransport backend
+  now shares Quion 0.4 with the direct adapter. Update applications passing
+  webtrans sessions or Quion settings to use the same versions.
+- Update the Worker storage tests to mysql2 3.27. Applications supplying
+  a mysql2 connection should upgrade to at least 3.25.0 for GHSA-f763-mv98-7rv9.
+- Bound explicit-auth Tokio handshakes on both ends by the default ten-second
+  deadline. Enable the Tokio time driver. Use the builder methods ending in
+  `_with_auth_and_timeout` to choose a different limit.
+- Add signed QUIC and muxtls LAN discovery, QUIC-first native clients,
+  strict carrier preferences and a bounded dual mTLS relay listener.
+- Add Quion ICE with nominated socket reuse, explicit ALPN and consent
+  enforcement. The Quinn integration remains independently selectable.
+
 ## [0.9.0]
 
 Upgrade Foctet crates used together to the 0.9 series. The Draft v0 wire

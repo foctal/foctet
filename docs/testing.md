@@ -78,12 +78,23 @@ checks datagrams before and after stream rekeys, payload size boundaries,
 pinned-identity rejection, and terminal behavior after connection close.
 
 ```bash
-cargo test -p foctet-transport --all-features --locked
+python3 scripts/check-transport-deps.py
+cargo test -p foctet-p2p --features ice-quion,lan-auto --locked
+cargo test -p foctet-transport -p foctet-relay --all-features --locked
 for feature in transport-muxtls transport-websock transport-websock-mux transport-quinn transport-quion transport-webtrans transport-webtrans-quion; do
   cargo check -p foctet --no-default-features --features "$feature" --locked
   cargo test -p foctet-transport --no-default-features --features "$feature" --test conformance --locked
 done
 cargo check -p foctet --no-default-features --features transport-websock,transport-webtrans-browser --target wasm32-unknown-unknown --locked
+```
+
+To test both ICE backends against aioice 0.10.2, set `FOCTET_ICE_PYTHON`
+to the Python interpreter with that package installed and run from the workspace root.
+
+```bash
+for feature in ice ice-quion; do
+  cargo test -p foctet-p2p --features "$feature" --locked --lib aioice_interoperability -- --ignored
+done
 ```
 
 ## Browser and JavaScript tests

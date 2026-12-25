@@ -148,10 +148,10 @@ handshake initiator over a real browser `WebSocket` against the native
 `websock_message_server` example (raw-message shape). Start that server first using the
 [transport example instructions](../foctet-transport/examples/README.md#browser-interoperability).
 
-A third page, `examples/browser/webtransport.html`, drives the SDK (datagram
-mode) over a real browser `WebTransport` against the native
-`webtrans_datagram_split` example — handshake over a stream, data over
-datagrams, with the dev cert pinned via `serverCertificateHashes`. See the
+The `examples/browser/webtransport.html` page uses browser WebTransport with
+either `webtrans_datagram_split` (Quinn) or `webtrans_quion_datagram_split`
+(Quion). It pins the development certificate using `serverCertificateHashes`,
+authenticates over a stream and exchanges encrypted datagrams. See the
 [transport example instructions](../foctet-transport/examples/README.md#browser-interoperability).
 
 ## Signed TEXT storage
