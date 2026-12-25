@@ -46,8 +46,8 @@ Add these dependencies to `Cargo.toml` to use Foctet with Tokio.
 
 ```toml
 [dependencies]
-foctet-core = "0.9.0"
-foctet-transport = { version = "0.9.0", features = ["runtime-tokio"] }
+foctet-core = "0.10.0"
+foctet-transport = { version = "0.10.0", features = ["runtime-tokio"] }
 tokio = "1"
 ```
 

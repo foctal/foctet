@@ -1,21 +1,37 @@
 # Changelog
 
-## Unreleased
+## [0.10.0]
 
-- Update direct adapters to Quion 0.4 and muxtls 0.6. Applications passing
-  connection types into these adapters need the corresponding crate versions.
-- Upgrade to webtrans 0.8 and websock 0.7.1. The Quion WebTransport backend
-  now shares Quion 0.4 with the direct adapter. Update applications passing
-  webtrans sessions or Quion settings to use the same versions.
-- Update the Worker storage tests to mysql2 3.27. Applications supplying
-  a mysql2 connection should upgrade to at least 3.25.0 for GHSA-f763-mv98-7rv9.
-- Bound explicit-auth Tokio handshakes on both ends by the default ten-second
-  deadline. Enable the Tokio time driver. Use the builder methods ending in
-  `_with_auth_and_timeout` to choose a different limit.
-- Add signed QUIC and muxtls LAN discovery, QUIC-first native clients,
-  strict carrier preferences and a bounded dual mTLS relay listener.
-- Add Quion ICE with nominated socket reuse, explicit ALPN and consent
-  enforcement. The Quinn integration remains independently selectable.
+Upgrade Foctet crates used together from 0.9 to 0.10. The Draft v0 wire
+format is unchanged. The new LAN and relay transports require matching
+carrier support at both endpoints.
+
+### Transports
+
+- Enable `transport-auto` for Quion over UDP with muxtls over TCP as a
+  fallback on an unavailable path. Authentication and policy failures end
+  the attempt. Use `QuicOnly` or `TlsOnly` to require a single carrier.
+- Enable `p2p-lan-auto` for [signed LAN discovery](foctet-p2p/README.md#automatic-lan-discovery)
+  that binds the protocol, listener address and certificate to the offer.
+- Enable `p2p-ice-quion` to run Quion on the nominated UDP socket with
+  explicit ALPN and ICE consent checks. Keep `p2p-ice` to use Quinn.
+- Enable `relay-client` and build `foctet-relayd` with `dual-server` for
+  [mutually authenticated QUIC and muxtls](foctet-relay/README.md#dual-protocol-listener)
+  on the same port. The `server` build continues to serve raw TLS.
+
+### Upgrade notes
+
+- Applications that pass transport types to Foctet should update Quion
+  from 0.3 to 0.4, muxtls from 0.5 to 0.6, webtrans from 0.7 to 0.8
+  and websock to 0.7.1. Direct and WebTransport adapters share Quion 0.4.
+- Tokio handshakes with explicit authentication settings now time out
+  after ten seconds by default. Enable the Tokio time driver. Use the
+  builder methods ending in `_with_auth_and_timeout` to select another limit.
+- Relay operators can revoke access by atomically replacing the route ACL.
+  Changed or removed pairs lose waiting and active circuits. An empty file
+  revokes all pairs. An invalid or unreadable file stops the service.
+- The Worker storage tests use mysql2 3.27. Applications supplying a mysql2
+  connection should upgrade to at least 3.25.0 for GHSA-f763-mv98-7rv9.
 
 ## [0.9.0]
 

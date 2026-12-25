@@ -1,6 +1,6 @@
 {
   "name": "@foctet/worker-storage",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "private": true,
   "type": "module",
   "exports": {
