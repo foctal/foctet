@@ -56,19 +56,23 @@ jobs:
         run: |
           cargo check -p foctet --no-default-features --locked
           cargo test -p foctet-ble -p foctet-nan -p foctet-wifi --no-default-features --locked
-          for feature in ble nan wifi wifi-ble p2p-lan p2p-ice p2p-port-mapping transport-muxtls transport-websock transport-websock-mux transport-quinn transport-quion transport-webtrans transport-webtrans-quion; do
+          for feature in ble nan wifi wifi-ble p2p-lan p2p-lan-auto p2p-ice p2p-ice-quion p2p-port-mapping relay-client transport-auto transport-muxtls transport-websock transport-websock-mux transport-quinn transport-quion transport-webtrans transport-webtrans-quion; do
             cargo check -p foctet --no-default-features --features "$feature" --locked
           done
       - name: Check ecosystem feature isolation
         if: runner.os == 'Linux'
         run: |
-          for feature in udp udp-quic udp-quion signaling-server; do
+          for feature in udp udp-quic udp-quion ice-quion lan-auto signaling-server; do
             cargo check -p foctet-p2p --features "$feature" --locked
           done
           for feature in enrollment journal sql network server worker-storage; do
             cargo check -p foctet-sync --features "$feature" --locked
           done
-          cargo check -p foctet-relay --features server --locked
+          for feature in server dual-server dual-client; do
+            cargo check -p foctet-relay --features "$feature" --locked
+          done
+          python3 scripts/check-transport-deps.py
+          cargo test -p foctet-p2p --features ice-quion,lan-auto --locked
       - name: Check archive WASM targets
         if: runner.os == 'Linux'
         run: |
@@ -88,7 +92,10 @@ jobs:
         run: |
           python3 -m venv "$RUNNER_TEMP/foctet-ice"
           "$RUNNER_TEMP/foctet-ice/bin/python" -m pip install aioice==0.10.2
-          FOCTET_ICE_PYTHON="$RUNNER_TEMP/foctet-ice/bin/python" cargo test -p foctet-p2p --all-features --locked --lib aioice_interoperability -- --ignored
+          export FOCTET_ICE_PYTHON="$RUNNER_TEMP/foctet-ice/bin/python"
+          for feature in ice ice-quion; do
+            cargo test -p foctet-p2p --features "$feature" --locked --lib aioice_interoperability -- --ignored
+          done
 
   storage:
     name: Disposable database integration
@@ -118,6 +125,9 @@ jobs:
         run: |
           npm ci
           npm run test:webtransport
+      - name: Test browser interoperability with the Quion backend
+        working-directory: foctet-wasm/examples/browser
+        run: npm run test:webtransport -- --quion
 
   worker-databases:
     name: Worker storage adapters

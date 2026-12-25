@@ -1,5 +1,38 @@
 # Changelog
 
+## [0.10.0]
+
+Upgrade Foctet crates used together from 0.9 to 0.10. The Draft v0 wire
+format is unchanged. The new LAN and relay transports require matching
+carrier support at both endpoints.
+
+### Transports
+
+- Enable `transport-auto` for Quion over UDP with muxtls over TCP as a
+  fallback on an unavailable path. Authentication and policy failures end
+  the attempt. Use `QuicOnly` or `TlsOnly` to require a single carrier.
+- Enable `p2p-lan-auto` for [signed LAN discovery](foctet-p2p/README.md#automatic-lan-discovery)
+  that binds the protocol, listener address and certificate to the offer.
+- Enable `p2p-ice-quion` to run Quion on the nominated UDP socket with
+  explicit ALPN and ICE consent checks. Keep `p2p-ice` to use Quinn.
+- Enable `relay-client` and build `foctet-relayd` with `dual-server` for
+  [mutually authenticated QUIC and muxtls](foctet-relay/README.md#dual-protocol-listener)
+  on the same port. The `server` build continues to serve raw TLS.
+
+### Upgrade notes
+
+- Applications that pass transport types to Foctet should update Quion
+  from 0.3 to 0.4, muxtls from 0.5 to 0.6, webtrans from 0.7 to 0.8
+  and websock to 0.7.1. Direct and WebTransport adapters share Quion 0.4.
+- Tokio handshakes with explicit authentication settings now time out
+  after ten seconds by default. Enable the Tokio time driver. Use the
+  builder methods ending in `_with_auth_and_timeout` to select another limit.
+- Relay operators can revoke access by atomically replacing the route ACL.
+  Changed or removed pairs lose waiting and active circuits. An empty file
+  revokes all pairs. An invalid or unreadable file stops the service.
+- The Worker storage tests use mysql2 3.27. Applications supplying a mysql2
+  connection should upgrade to at least 3.25.0 for GHSA-f763-mv98-7rv9.
+
 ## [0.9.0]
 
 Upgrade Foctet crates used together to the 0.9 series. The Draft v0 wire

@@ -21,6 +21,7 @@ default = []
 dangerous-unauthenticated = []
 runtime-tokio = ["dep:tokio", "foctet-core/runtime-tokio", "dep:futures-sink"]
 runtime-futures = ["dep:futures-io", "dep:futures-sink", "dep:futures-util", "foctet-core/runtime-futures"]
+transport-auto = ["transport-quion", "transport-muxtls", "quion/rustls-ring", "dep:rustls"]
 transport-muxtls = ["runtime-tokio", "dep:muxtls"]
 transport-webtrans = ["runtime-tokio", "dep:webtrans", "webtrans/quinn", "dep:bytes"]
 # Cross-platform raw-WebSocket message transport (`WebsockMessageTransport`),
@@ -42,12 +43,13 @@ futures-io = { version = "0.3", optional = true }
 futures-sink = { version = "0.3", optional = true }
 futures-util = { version = "0.3", default-features = false, features = ["io", "std"], optional = true }
 tokio = { version = "1.54.1", features = ["io-util", "net", "time", "sync"], optional = true }
-muxtls = { version = "0.5.0", default-features = false, optional = true }
-webtrans = { version = "0.7.0", default-features = false, optional = true }
-websock-proto = { version = "0.7.0", optional = true }
-websock-tungstenite-mux = { version = "0.7.0", optional = true }
+rustls = { version = "0.23.46", default-features = false, features = ["std"], optional = true }
+muxtls = { workspace = true, optional = true }
+webtrans = { version = "0.8.0", default-features = false, optional = true }
+websock-proto = { version = "0.7.1", optional = true }
+websock-tungstenite-mux = { version = "0.7.1", optional = true }
 quinn = { version = "0.11.11", default-features = false, optional = true }
-quion = { version = "0.3.1", default-features = false, features = ["runtime-tokio", "datagram"], optional = true }
+quion = { workspace = true, features = ["runtime-tokio", "datagram"], optional = true }
 bytes = { version = "1", optional = true }
 thiserror = { workspace = true }
 
@@ -57,11 +59,11 @@ js-sys = { version = "0.3", optional = true }
 wasm-bindgen-futures = { version = "0.4", optional = true }
 
 [dev-dependencies]
-websock-tungstenite = "0.7.0"
-quion = { version = "0.3.1", default-features = false, features = ["runtime-tokio", "rustls-ring", "datagram"] }
-tokio = { version = "1.54.1", features = ["macros", "rt", "rt-multi-thread", "io-util", "time"] }
+websock-tungstenite = "0.7.1"
+quion = { workspace = true, features = ["runtime-tokio", "rustls-ring", "datagram"] }
+tokio = { version = "1.54.1", features = ["macros", "rt", "rt-multi-thread", "io-util", "time", "test-util"] }
 foctet-core = { workspace = true, features = ["runtime-tokio"] }
-websock-tungstenite-mux = "0.7.0"
+websock-tungstenite-mux = "0.7.1"
 quinn = { version = "0.11.11", default-features = false, features = ["runtime-tokio", "rustls-ring"] }
 rustls = { version = "0.23.46", default-features = false, features = ["std", "ring"] }
 rcgen = "0.14"
@@ -100,6 +102,11 @@ required-features = ["runtime-tokio"]
 name = "websock_message_server"
 path = "examples/websock_message_server.rs"
 required-features = ["runtime-tokio", "transport-websock"]
+
+[[example]]
+name = "webtrans_quion_datagram_split"
+path = "examples/webtrans_quion_datagram_split.rs"
+required-features = ["transport-webtrans-quion"]
 
 [[example]]
 name = "webtrans_datagram_split"

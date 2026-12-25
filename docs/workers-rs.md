@@ -81,9 +81,9 @@ workers-rs 0.8.7 integration requires Rust 1.91. Use the wasm-bindgen CLI versio
 
 ### WebSocket connections
 
-Foctet uses `websock-proto` 0.7.0 for the shared connection interface. Its
+Foctet uses `websock-proto` 0.7.1 for the shared connection interface. Its
 `WebSocketConnection`, `Message`, limits and error types are identical to those
-re-exported by `websock` 0.7. Use the same release series for a custom bridge.
+re-exported by `websock` 0.7.1. Use the same release series for a custom bridge.
 These types are also available from `foctet_transport::websock`. Native examples use `websock-tungstenite` directly.
 
 A workers-rs application supplies a connection bridge to the trait, or implements

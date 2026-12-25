@@ -17,7 +17,7 @@ use tokio::{
     time::timeout,
 };
 
-#[cfg(feature = "ice")]
+#[cfg(any(feature = "ice", feature = "ice-quion"))]
 pub mod ice;
 #[cfg(feature = "lan")]
 pub mod lan;
@@ -46,6 +46,15 @@ pub enum Error {
     /// Timed out during establishment.
     #[error("connection deadline exceeded")]
     Timeout,
+    /// A Quion protocol or endpoint failure. Do not infer reachability
+    /// from authentication or protocol errors.
+    #[cfg(feature = "udp-quion")]
+    #[error(transparent)]
+    Quion(#[from] quion::ConnectionError),
+    /// Native carrier failure, before any Foctet handshake.
+    #[cfg(feature = "lan-auto")]
+    #[error(transparent)]
+    Carrier(#[from] foctet_transport::selection::DialError<foctet_transport::native::Error>),
     /// Direct socket failure.
     #[error(transparent)]
     Io(#[from] io::Error),
@@ -69,6 +78,8 @@ enum Transport {
     Tcp,
     Quic,
     Ice,
+    LanQuicV1([u8; 32]),
+    LanMuxtlsV1([u8; 32]),
 }
 
 #[derive(Serialize, Deserialize)]

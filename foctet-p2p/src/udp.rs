@@ -95,8 +95,7 @@ impl DirectPath {
                 connection.open_bi().await
             } else {
                 connection.accept_bi().await
-            }
-            .map_err(|_| Error::Exhausted)?;
+            }?;
             self.authenticate(SplitIo::from_split(recv, send)).await
         };
         timeout(Duration::from_secs(10), run)

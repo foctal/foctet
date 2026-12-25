@@ -1,8 +1,8 @@
 use std::error::Error;
-use std::net::{Ipv4Addr, SocketAddr, SocketAddrV4, UdpSocket};
+use std::net::{Ipv4Addr, SocketAddr};
 use std::path::PathBuf;
 
-use ::webtrans::{ClientBuilder, ServerBuilder, tls};
+use ::webtrans::{ClientBuilder, Server, ServerBuilder, tls};
 use clap::Parser;
 use foctet_core::{IdentityKeyPair, PeerIdentity, RekeyThresholds, SessionAuthConfig};
 use foctet_transport::adapter::SplitIo;
@@ -36,12 +36,6 @@ fn auth_config_pair(idx: usize) -> (SessionAuthConfig, SessionAuthConfig) {
         .with_peer_identity(PeerIdentity::new(client_identity.public_key()))
         .require_peer_authentication(true);
     (client, server)
-}
-
-fn find_free_udp_addr() -> Result<SocketAddr, Box<dyn Error + Send + Sync>> {
-    let sock = UdpSocket::bind(SocketAddr::V4(SocketAddrV4::new(Ipv4Addr::LOCALHOST, 0)))?;
-    let addr = sock.local_addr()?;
-    Ok(addr)
 }
 
 fn resolve_cert_pair(
@@ -79,27 +73,10 @@ fn take_tagged_auth(
 }
 
 async fn run_server(
-    addr: SocketAddr,
+    mut server: Server,
     server_auth_configs: Vec<SessionAuthConfig>,
-    cert_chain: Vec<rustls::pki_types::CertificateDer<'static>>,
-    key: rustls::pki_types::PrivateKeyDer<'static>,
-    ready: oneshot::Sender<Result<(), String>>,
     shutdown: oneshot::Receiver<()>,
 ) -> Result<(), Box<dyn Error + Send + Sync>> {
-    let mut server = match ServerBuilder::new()
-        .with_addr(addr)
-        .with_certificate(cert_chain, key)
-    {
-        Ok(server) => {
-            let _ = ready.send(Ok(()));
-            server
-        }
-        Err(err) => {
-            let _ = ready.send(Err(err.to_string()));
-            return Err(Box::new(err));
-        }
-    };
-
     let request = server.accept().await.ok_or("server closed")??;
     let session = request.ok().await?;
     let config = TransportConfig::default().with_app_stream_id(1);
@@ -191,26 +168,17 @@ async fn main() -> Result<(), Box<dyn Error + Send + Sync>> {
     let (client_auth_configs, server_auth_configs): (Vec<_>, Vec<_>) =
         (0..STREAM_COUNT).map(auth_config_pair).unzip();
     let (cert_chain, key) = resolve_cert_pair(&args)?;
-    let addr = find_free_udp_addr()?;
-
-    let (ready_tx, ready_rx) = oneshot::channel();
+    let server = ServerBuilder::new()
+        .with_addr(SocketAddr::from((Ipv4Addr::LOCALHOST, 0)))
+        .with_certificate(cert_chain.clone(), key)?;
+    let addr = server.local_addr()?;
     let (shutdown_tx, shutdown_rx) = oneshot::channel();
-    let server_task = tokio::spawn(run_server(
-        addr,
-        server_auth_configs,
-        cert_chain.clone(),
-        key,
-        ready_tx,
-        shutdown_rx,
-    ));
-    ready_rx
-        .await
-        .map_err(|_| "webtrans server readiness channel closed")??;
-
-    run_client(addr, client_auth_configs, cert_chain).await?;
-    let _ = shutdown_tx.send(());
-    server_task.await??;
-
+    let client = async move {
+        run_client(addr, client_auth_configs, cert_chain).await?;
+        let _ = shutdown_tx.send(());
+        Ok(())
+    };
+    tokio::try_join!(run_server(server, server_auth_configs, shutdown_rx), client)?;
     println!("webtrans multi-stream foctet E2EE example finished");
     Ok(())
 }

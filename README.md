@@ -46,8 +46,8 @@ Add these dependencies to `Cargo.toml` to use Foctet with Tokio.
 
 ```toml
 [dependencies]
-foctet-core = "0.9.0"
-foctet-transport = { version = "0.9.0", features = ["runtime-tokio"] }
+foctet-core = "0.10.0"
+foctet-transport = { version = "0.10.0", features = ["runtime-tokio"] }
 tokio = "1"
 ```
 
@@ -84,6 +84,33 @@ The peer public key must come from a trusted source. The responder uses
 `establish_production_responder` with its own identity and the initiator's pin.
 After a restart or failed connection, establish a fresh session; live session
 state must not be restored.
+
+## Carrier selection
+
+`foctet_transport::selection::Preference` defaults to `Auto`. Call `dial`
+with two lazy dialers for the same authorized route. Each dialer bounds
+establishment, authenticates its carrier and returns before circuit
+registration or application writes. Auto starts QUIC and attempts TLS/TCP
+only for `DialError::Unavailable`. Explicitly classify reachability failures.
+Default error conversion is terminal. Treat certificate, ALPN, peer, policy
+and unknown errors as terminal. `QuicOnly` and `TlsOnly` never start the
+other dialer. The caller separately authorizes any route change.
+
+See the [direct transport guide](foctet-p2p/README.md) and the
+[dual relay setup](foctet-relay/README.md#dual-protocol-listener).
+
+For a native client, enable the facade features `p2p-lan-auto`,
+`p2p-ice-quion` and `relay-client`. These use Quion 0.4 and muxtls 0.6
+from crates.io. No Quinn, relay process or hosted account is required by
+this client configuration. Use `transport::native::Client` with a verifying
+rustls configuration and an authorized server name. Invoke
+`p2p::lan::connect_auto` for signed local listeners or `relay::connect_auto`
+for a separately authorized dual relay. Both return the selected protocol
+and an end-to-end channel. For ICE, use `p2p::ice::Gathering::connect_quion`
+on the nominated UDP path. A failed ICE attempt never chooses a relay.
+
+See [transport feature isolation](docs/testing.md#transport-feature-isolation)
+for dependency checks and loopback tests.
 
 ## Guides
 

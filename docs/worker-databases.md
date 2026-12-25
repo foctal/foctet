@@ -79,6 +79,9 @@ try {
 ### MySQL-compatible connections
 
 Pass an existing `mysql2/promise` connection to `hyperdriveStore(connection)`.
+Use mysql2 3.25.0 or later to include the
+[SQL mode fix](https://github.com/advisories/GHSA-f763-mv98-7rv9).
+The application supplies its own driver dependency.
 The adapter uses parameterized statements and requires an InnoDB table. Configure
 connection options, TLS and timeouts for the database and runtime, and close the
 connection when its application-defined lifetime ends.

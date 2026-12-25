@@ -1196,7 +1196,7 @@ checksum = "3f9eec918d3f24069decb9af1554cad7c880e2da24a9afd88aca000531ab82c1"
 
 [[package]]
 name = "foctet"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "ed25519-dalek",
  "foctet-archive",
@@ -1217,7 +1217,7 @@ dependencies = [
 
 [[package]]
 name = "foctet-archive"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "blake3",
  "chacha20",
@@ -1239,7 +1239,7 @@ dependencies = [
 
 [[package]]
 name = "foctet-ble"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "async-channel",
  "bluer",
@@ -1259,7 +1259,7 @@ dependencies = [
 
 [[package]]
 name = "foctet-core"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "bytes",
  "chacha20poly1305",
@@ -1299,7 +1299,7 @@ dependencies = [
 
 [[package]]
 name = "foctet-http"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "axum",
  "foctet-core",
@@ -1321,7 +1321,7 @@ dependencies = [
 
 [[package]]
 name = "foctet-nan"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "async-channel",
  "blake3",
@@ -1336,7 +1336,7 @@ dependencies = [
 
 [[package]]
 name = "foctet-p2p"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "base64 0.22.1",
  "crab_nat",
@@ -1346,6 +1346,7 @@ dependencies = [
  "hex",
  "igd-next",
  "mdns-sd",
+ "muxtls",
  "netdev",
  "quinn",
  "quion",
@@ -1355,6 +1356,7 @@ dependencies = [
  "rustls",
  "serde",
  "serde_json",
+ "sha2 0.11.1",
  "stun-proto",
  "stun-types",
  "tempfile",
@@ -1365,11 +1367,13 @@ dependencies = [
 
 [[package]]
 name = "foctet-relay"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "foctet-core",
  "foctet-transport",
  "hex",
+ "muxtls",
+ "quion",
  "rcgen",
  "sha2 0.11.1",
  "tempfile",
@@ -1380,7 +1384,7 @@ dependencies = [
 
 [[package]]
 name = "foctet-storage"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "base64 0.22.1",
  "foctet-core",
@@ -1400,7 +1404,7 @@ dependencies = [
 
 [[package]]
 name = "foctet-storage-wire"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "base64 0.22.1",
  "foctet-core",
@@ -1415,7 +1419,7 @@ dependencies = [
 
 [[package]]
 name = "foctet-sync"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "base64 0.22.1",
  "blake3",
@@ -1441,7 +1445,7 @@ dependencies = [
 
 [[package]]
 name = "foctet-transport"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "bytes",
  "clap",
@@ -1469,7 +1473,7 @@ dependencies = [
 
 [[package]]
 name = "foctet-wasm"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "foctet-core",
  "foctet-http",
@@ -1487,7 +1491,7 @@ dependencies = [
 
 [[package]]
 name = "foctet-wifi"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "async-channel",
  "blake3",
@@ -2422,9 +2426,9 @@ dependencies = [
 
 [[package]]
 name = "muxtls"
-version = "0.5.0"
+version = "0.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7e5b963383f8a650b039f9029c977836dd3dee55a136122ded79664cfdf313b2"
+checksum = "87fe17db3f6a43b04a7b3131677ce73ce5b68c1ee3aef4ba602a84c374d0e4f8"
 dependencies = [
  "bytes",
  "futures-util",
@@ -2442,9 +2446,9 @@ dependencies = [
 
 [[package]]
 name = "muxtls-proto"
-version = "0.5.0"
+version = "0.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "48b736c2a6fdcdebede85ec3421a3b2aa7a2a9f3f030793fc18b11c41b38cba6"
+checksum = "055b3943604aeae1992cfa3060d0da0a7ace89245397d42be1540b9c3eb6538d"
 dependencies = [
  "bytes",
  "thiserror 2.0.21",
@@ -2993,13 +2997,14 @@ dependencies = [
 
 [[package]]
 name = "quion"
-version = "0.3.1"
+version = "0.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "61a6e405e32248d1d78e89770b28545353150064acd8da6b418be9e533271639"
+checksum = "730d48907a198caf35d543cd5e6b5830002d8bb8b08cfb27c966ff82cb01c8c7"
 dependencies = [
  "bytes",
  "event-listener",
  "hmac 0.12.1",
+ "parking_lot",
  "quion-proto",
  "quion-udp",
  "rand 0.9.5",
@@ -3016,9 +3021,9 @@ dependencies = [
 
 [[package]]
 name = "quion-proto"
-version = "0.3.1"
+version = "0.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b646645e43b0f84a23dfbb317b99cd938a5b8f431b506e3788f4e2ad6ce8ae10"
+checksum = "486b11dc8472ca4e1ebb0cb902cf822a4b136a767ddfda5b408aa9707596a5c8"
 dependencies = [
  "aes-gcm",
  "bytes",
@@ -3035,9 +3040,9 @@ dependencies = [
 
 [[package]]
 name = "quion-udp"
-version = "0.3.1"
+version = "0.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3c4184ec69c6dcfe96b8abdec5ea8239f90e8656a1f9032b168e1a00508a0fa2"
+checksum = "b3375516c50813a183b7df5b43cac012c6bf74c5a8fc9b472995092397e6856e"
 dependencies = [
  "libc",
  "smallvec",
@@ -4806,9 +4811,9 @@ dependencies = [
 
 [[package]]
 name = "websock-mux-proto"
-version = "0.7.0"
+version = "0.7.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "39a555338baadd9a4e649a7b681e441df4d69e36ce4f3e3860dd9340984718c7"
+checksum = "2daed287d012228202f464b8f3a53cb589d13f353e75effc6b6dc28ae674ed08"
 dependencies = [
  "bytes",
  "thiserror 2.0.21",
@@ -4818,9 +4823,9 @@ dependencies = [
 
 [[package]]
 name = "websock-proto"
-version = "0.7.0"
+version = "0.7.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "300875db824c39af53fd63b8d3afe6a30db99a852d251856024a8e144418b94d"
+checksum = "2a860cbc223eab33e6b473238f2d707c00b5f49ccb307ae587dcfeea9879ecf0"
 dependencies = [
  "bytes",
  "thiserror 2.0.21",
@@ -4828,9 +4833,9 @@ dependencies = [
 
 [[package]]
 name = "websock-tungstenite"
-version = "0.7.0"
+version = "0.7.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ef3141a0ac0a14e96066c1f3b8459fd4c70ba43b1e93c29abc255fd8ee48e86d"
+checksum = "1653ea50e3386538706133171a2f80817ece14c5cfe1f723e42fe86e3abe62d6"
 dependencies = [
  "futures-core",
  "futures-sink",
@@ -4848,9 +4853,9 @@ dependencies = [
 
 [[package]]
 name = "websock-tungstenite-mux"
-version = "0.7.0"
+version = "0.7.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a9f0ccd181e17a10c16d62703688752eeda4f3fa407f6115dea2d9d36e8498a6"
+checksum = "8d8fadcc86b66d2420634735e2a04049cb2d335f68a73055d91a0871f25e2770"
 dependencies = [
  "bytes",
  "futures-util",
@@ -4866,9 +4871,9 @@ dependencies = [
 
 [[package]]
 name = "webtrans"
-version = "0.7.0"
+version = "0.8.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "995fb2e0c4bf0d2e2e2680876fe6c8469c85a7270eee7dbdd122441a8313200c"
+checksum = "64a6b1430a7a79620c874ab8358034f9727db09742470d81e9a422a3b2e52193"
 dependencies = [
  "webtrans-proto",
  "webtrans-quinn",
@@ -4878,9 +4883,9 @@ dependencies = [
 
 [[package]]
 name = "webtrans-proto"
-version = "0.7.0"
+version = "0.8.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "612884c37655e81a542b2d41a37db6376d96b56960f78e93732e350da83c0de6"
+checksum = "c871f9ca609a8b03a35b4b5c2d24f272cda75cd599ba05e2b4f29dc07f85cab4"
 dependencies = [
  "bytes",
  "http",
@@ -4891,9 +4896,9 @@ dependencies = [
 
 [[package]]
 name = "webtrans-quinn"
-version = "0.7.0"
+version = "0.8.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a3587c3b5050ff1e8dbf6daa15def773a837a9c82e3139cb4503486699dd3a21"
+checksum = "a3da8e18e2e7aa3063d139b88491022b27cde0bcad3f3154aed7d5810377a905"
 dependencies = [
  "bytes",
  "futures",
@@ -4913,9 +4918,9 @@ dependencies = [
 
 [[package]]
 name = "webtrans-quion"
-version = "0.7.0"
+version = "0.8.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "64ea240231cfb65599245ac029ff964978e2ac64bb6db182ded698ad2ea33cad"
+checksum = "1a658b124d167f13412b8765079f3232c0cce2486bda34956b612b9be3620850"
 dependencies = [
  "bytes",
  "futures",
@@ -4935,18 +4940,18 @@ dependencies = [
 
 [[package]]
 name = "webtrans-trait"
-version = "0.7.0"
+version = "0.8.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "56d28026cc731219737436080510b66b2d8da17cfed1408b2907a5563cbc5209"
+checksum = "a67c79d3897cacc9f9651ec3bb4d9eb69dfd16f3a02ed1322b0a4ad0ae3d4d8c"
 dependencies = [
  "bytes",
 ]
 
 [[package]]
 name = "webtrans-wasm"
-version = "0.7.0"
+version = "0.8.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "86e8af8a7ad511ceaf5fd46913bd79339f26921a08d342b57e83445a7d27ac5c"
+checksum = "8786cc83d41c78b8673053bed630092f42fc8dbffedb83cda9b5b00178f3bf13"
 dependencies = [
  "bytes",
  "futures",

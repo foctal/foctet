@@ -387,7 +387,7 @@ checksum = "1c66915cc5391097de7a2b0b972e8505aa33c0df401fd3a6811dbdb32881ba48"
 
 [[package]]
 name = "foctet-core"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "bytes",
  "chacha20poly1305",
@@ -410,7 +410,7 @@ dependencies = [
 
 [[package]]
 name = "foctet-http"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "foctet-core",
  "futures-util",
@@ -422,7 +422,7 @@ dependencies = [
 
 [[package]]
 name = "foctet-storage-wire"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "base64 0.22.1",
  "foctet-core",
@@ -435,7 +435,7 @@ dependencies = [
 
 [[package]]
 name = "foctet-transport"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "foctet-core",
  "futures-util",
@@ -1685,9 +1685,9 @@ dependencies = [
 
 [[package]]
 name = "websock"
-version = "0.7.0"
+version = "0.7.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a6d6862e7b557d4815ca9a18700d403d2fdd0021d19e65a87f79857df69cccd8"
+checksum = "a110dcfe6342c67c874402c9cd4f0c1a1f4955be09bf9f6b1522dd01c31d8e39"
 dependencies = [
  "websock-proto",
  "websock-tungstenite",
@@ -1696,9 +1696,9 @@ dependencies = [
 
 [[package]]
 name = "websock-proto"
-version = "0.7.0"
+version = "0.7.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "300875db824c39af53fd63b8d3afe6a30db99a852d251856024a8e144418b94d"
+checksum = "2a860cbc223eab33e6b473238f2d707c00b5f49ccb307ae587dcfeea9879ecf0"
 dependencies = [
  "bytes",
  "thiserror",
@@ -1706,9 +1706,9 @@ dependencies = [
 
 [[package]]
 name = "websock-tungstenite"
-version = "0.7.0"
+version = "0.7.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ef3141a0ac0a14e96066c1f3b8459fd4c70ba43b1e93c29abc255fd8ee48e86d"
+checksum = "1653ea50e3386538706133171a2f80817ece14c5cfe1f723e42fe86e3abe62d6"
 dependencies = [
  "futures-core",
  "futures-sink",
@@ -1726,9 +1726,9 @@ dependencies = [
 
 [[package]]
 name = "websock-wasm"
-version = "0.7.0"
+version = "0.7.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1fba9f6e2915ad7fbab5deabafbe693ff78703c49c2f100a3b156c2d713e48ec"
+checksum = "d3f106fe87a03827921cbeaef6a34ae7116800b3d04efd47318ebe468e5c937a"
 dependencies = [
  "futures-channel",
  "futures-core",

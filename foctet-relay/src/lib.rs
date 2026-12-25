@@ -8,12 +8,22 @@ use std::{io, time::Duration};
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 use tokio::time::timeout;
 
+/// ALPN for one Foctet relay circuit per QUIC connection.
+pub const QUIC_ALPN: &[u8] = b"foctet-relay-quic/1";
+/// ALPN for one Foctet relay circuit per muxtls connection.
+pub const MUXTLS_ALPN: &[u8] = b"foctet-relay-muxtls/1";
+
 /// Fixed routing header. The tenant and authorized peers come from carrier authentication.
 const MAGIC: &[u8; 4] = b"FRL1";
 
 /// A prearranged circuit identifier, unique per concurrent logical stream.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
 pub struct Circuit(pub [u8; 16]);
+
+#[cfg(feature = "dual-client")]
+mod client;
+#[cfg(feature = "dual-client")]
+pub use client::{ConnectError, connect_auto};
 
 /// Establishes a pinned end-to-end channel over an authenticated relay carrier.
 /// Both clients supply the same tenant and circuit. Key ordering selects roles.
@@ -35,8 +45,10 @@ pub async fn connect<T: AsyncRead + AsyncWrite + Unpin>(
     let auth = ProductionSessionAuth::pinned_identity(local, peer)
         .with_channel_binding(ChannelBinding::new(context)?);
     timeout(Duration::from_secs(35), async {
-        io.write_all(MAGIC).await?;
-        io.write_all(&circuit.0).await?;
+        let mut header = [0; 20];
+        header[..4].copy_from_slice(MAGIC);
+        header[4..].copy_from_slice(&circuit.0);
+        io.write_all(&header).await?;
         io.flush().await?;
         if io.read_u8().await? != 1 {
             return Err(CoreError::InvalidControlMessage);

@@ -97,18 +97,25 @@ impl TokioTransportBuilder {
         self.build(io, session)
     }
 
-    /// Runs the native Foctet handshake as initiator with explicit authentication config.
+    /// Runs the initiator handshake with explicit authentication settings using [`DEFAULT_HANDSHAKE_TIMEOUT`].
+    /// Requires a Tokio timer. For a different deadline use
+    /// [`Self::establish_initiator_with_auth_and_timeout`].
     pub async fn establish_initiator_with_auth<T>(
         self,
-        mut io: T,
+        io: T,
         thresholds: RekeyThresholds,
         auth: SessionAuthConfig,
     ) -> Result<TokioTransportChannel<T>, CoreError>
     where
         T: AsyncRead + AsyncWrite + Unpin,
     {
-        let session = run_initiator_handshake(&mut io, thresholds, auth).await?;
-        self.build(io, session)
+        self.establish_initiator_with_auth_and_timeout(
+            io,
+            thresholds,
+            auth,
+            DEFAULT_HANDSHAKE_TIMEOUT,
+        )
+        .await
     }
 
     /// Runs a production initiator handshake with typed authenticated config.
@@ -121,13 +128,8 @@ impl TokioTransportBuilder {
     where
         T: AsyncRead + AsyncWrite + Unpin,
     {
-        self.establish_initiator_with_auth_and_timeout(
-            io,
-            thresholds,
-            auth.into_session_auth(),
-            DEFAULT_HANDSHAKE_TIMEOUT,
-        )
-        .await
+        self.establish_initiator_with_auth(io, thresholds, auth.into_session_auth())
+            .await
     }
 
     /// Runs the native Foctet handshake as responder on the transport, then builds a secure channel.
@@ -149,18 +151,25 @@ impl TokioTransportBuilder {
         self.build(io, session)
     }
 
-    /// Runs the native Foctet handshake as responder with explicit authentication config.
+    /// Runs the responder handshake with explicit authentication settings using [`DEFAULT_HANDSHAKE_TIMEOUT`].
+    /// Requires a Tokio timer. For a different deadline use
+    /// [`Self::establish_responder_with_auth_and_timeout`].
     pub async fn establish_responder_with_auth<T>(
         self,
-        mut io: T,
+        io: T,
         thresholds: RekeyThresholds,
         auth: SessionAuthConfig,
     ) -> Result<TokioTransportChannel<T>, CoreError>
     where
         T: AsyncRead + AsyncWrite + Unpin,
     {
-        let session = run_responder_handshake(&mut io, thresholds, auth).await?;
-        self.build(io, session)
+        self.establish_responder_with_auth_and_timeout(
+            io,
+            thresholds,
+            auth,
+            DEFAULT_HANDSHAKE_TIMEOUT,
+        )
+        .await
     }
 
     /// Runs a production responder handshake with typed authenticated config.
@@ -173,13 +182,8 @@ impl TokioTransportBuilder {
     where
         T: AsyncRead + AsyncWrite + Unpin,
     {
-        self.establish_responder_with_auth_and_timeout(
-            io,
-            thresholds,
-            auth.into_session_auth(),
-            DEFAULT_HANDSHAKE_TIMEOUT,
-        )
-        .await
+        self.establish_responder_with_auth(io, thresholds, auth.into_session_auth())
+            .await
     }
 
     /// Runs the native Foctet handshake as initiator with an explicit deadline,
@@ -741,6 +745,36 @@ mod tests {
         assert!(server.is_ok());
         let client = client_task.await.expect("client join");
         assert!(client.is_ok());
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn explicit_auth_bounds_stalled_handshakes_in_both_roles() {
+        use foctet_core::{ChannelBinding, CoreError, ProductionSessionAuth};
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let builder = TokioTransportBuilder::new();
+        let auth = || {
+            ProductionSessionAuth::authenticated_channel(
+                ChannelBinding::new(b"test channel binding").unwrap(),
+            )
+            .into_session_auth()
+        };
+        // The initiator stalls mid-write. The responder sees only a partial header.
+        let (client, mut unread) = tokio::io::duplex(1);
+        let (server, mut stalled) = tokio::io::duplex(1);
+        stalled.write_all(&[0]).await.unwrap();
+        let bound = super::DEFAULT_HANDSHAKE_TIMEOUT + std::time::Duration::from_secs(1);
+        let (left, right) = tokio::time::timeout(bound, async {
+            tokio::join!(
+                builder.establish_initiator_with_auth(client, Default::default(), auth()),
+                builder.establish_responder_with_auth(server, Default::default(), auth()),
+            )
+        })
+        .await
+        .expect("handshake exceeded its default deadline");
+        assert!(matches!(left, Err(CoreError::HandshakeTimeout)));
+        assert!(matches!(right, Err(CoreError::HandshakeTimeout)));
+        assert_eq!(unread.read_to_end(&mut Vec::new()).await.unwrap(), 1);
+        assert_eq!(stalled.read_to_end(&mut Vec::new()).await.unwrap(), 0);
     }
 
     #[tokio::test]

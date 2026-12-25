@@ -1,6 +1,23 @@
 use super::*;
 use foctet_core::{IdentityKeyPair, PeerIdentity};
 use future::{block_on, poll_once, zip};
+#[test]
+fn throughput_requires_a_nonzero_measurement_interval() {
+    let measurement = bulk::Measurement {
+        verified_bytes: 125_000,
+        elapsed: Duration::ZERO,
+    };
+    assert_eq!(measurement.mbps(), None);
+    assert_eq!(
+        bulk::Measurement {
+            elapsed: Duration::from_secs(1),
+            ..measurement
+        }
+        .mbps(),
+        Some(1.0)
+    );
+}
+
 const METHOD: HostMethod = HostMethod::AndroidLohs;
 fn key(i: u8) -> IdentityKeyPair {
     IdentityKeyPair::from_secret_key_bytes([i; 32])

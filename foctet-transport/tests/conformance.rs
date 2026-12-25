@@ -379,7 +379,7 @@ mod muxtls_byte_stream {
 
 #[cfg(all(feature = "runtime-tokio", feature = "transport-webtrans"))]
 mod webtrans_byte_stream {
-    use std::net::{Ipv4Addr, SocketAddr, SocketAddrV4};
+    use std::net::{Ipv4Addr, SocketAddr};
 
     use foctet_core::RekeyThresholds;
     use foctet_transport::SecureDatagramChannel;
@@ -389,27 +389,23 @@ mod webtrans_byte_stream {
 
     #[tokio::test]
     async fn webtransport_byte_stream_conformance() {
+        tokio::time::timeout(std::time::Duration::from_secs(30), exercise())
+            .await
+            .expect("bounded Quinn WebTransport conformance");
+    }
+
+    async fn exercise() {
         let (cert_chain, key) = webtrans::tls::generate_self_signed_pair_der(vec![
             "localhost".to_owned(),
             "127.0.0.1".to_owned(),
         ])
         .expect("self-signed cert");
 
-        // Reserve a free UDP port for the server (bind-and-release; the tiny
-        // race is acceptable for a loopback test).
-        let addr = {
-            let sock = std::net::UdpSocket::bind(SocketAddr::V4(SocketAddrV4::new(
-                Ipv4Addr::LOCALHOST,
-                0,
-            )))
-            .expect("probe socket");
-            sock.local_addr().expect("probe addr")
-        };
-
         let mut server = webtrans::ServerBuilder::new()
-            .with_addr(addr)
+            .with_addr(SocketAddr::from((Ipv4Addr::LOCALHOST, 0)))
             .with_certificate(cert_chain.clone(), key)
             .expect("server");
+        let addr = server.local_addr().expect("bound server address");
         let server_task = tokio::spawn(async move {
             let request = server
                 .accept()
@@ -786,7 +782,7 @@ mod quion_byte_stream {
 #[cfg(all(feature = "runtime-tokio", feature = "transport-webtrans-quion"))]
 mod webtrans_quion_byte_stream {
     use ::webtrans::quion as webtrans;
-    use std::net::{Ipv4Addr, SocketAddr, SocketAddrV4};
+    use std::net::{Ipv4Addr, SocketAddr};
 
     use foctet_core::RekeyThresholds;
     use foctet_transport::SecureDatagramChannel;
@@ -808,21 +804,18 @@ mod webtrans_quion_byte_stream {
         ])
         .expect("self-signed cert");
 
-        // Reserve a free UDP port for the server (bind-and-release; the tiny
-        // race is acceptable for a loopback test).
-        let addr = {
-            let sock = std::net::UdpSocket::bind(SocketAddr::V4(SocketAddrV4::new(
-                Ipv4Addr::LOCALHOST,
-                0,
-            )))
-            .expect("probe socket");
-            sock.local_addr().expect("probe addr")
-        };
-
+        // A direct Quion configuration must be accepted by the WebTransport
+        // backend. This also catches a second, incompatible Quion release.
+        let mut transport = quion::TransportConfig::default();
+        transport
+            .set_reset_stream_at(true)
+            .set_max_datagram_frame_size(Some(quion::VarInt::from_u32(65_535)));
         let mut server = webtrans::ServerBuilder::new()
-            .with_addr(addr)
+            .with_addr(SocketAddr::from((Ipv4Addr::LOCALHOST, 0)))
+            .with_transport_config(transport)
             .with_certificate(cert_chain.clone(), key)
             .expect("server");
+        let addr = server.local_addr().expect("bound server address");
         let server_task = tokio::spawn(async move {
             let request = server
                 .accept()
