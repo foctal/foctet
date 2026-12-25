@@ -257,3 +257,188 @@ async fn translated_pair(bind_address: &str) {
     );
     translation.abort();
 }
+
+#[cfg(feature = "ice-quion")]
+#[tokio::test]
+async fn quion_ice_preserves_ports_and_exchanges_a_receipt() {
+    use ice::QuionRole;
+    let cert = rcgen::generate_simple_self_signed(vec!["localhost".into()]).unwrap();
+    let mut roots = rustls::RootCertStore::empty();
+    roots.add(cert.cert.der().clone()).unwrap();
+    let config = quion::ClientConfig::builder()
+        .with_alpn_protocols([ice::QUION_ALPN.to_vec()])
+        .with_root_certificates(roots)
+        .unwrap()
+        .build();
+    let client = QuionRole::Client(config.clone(), "localhost".into());
+    let server = QuionRole::Server(
+        quion::ServerConfig::builder()
+            .with_alpn_protocols([ice::QUION_ALPN.to_vec()])
+            .with_single_cert(
+                vec![cert.cert.der().clone()],
+                rustls::pki_types::PrivatePkcs8KeyDer::from(cert.signing_key.serialize_der())
+                    .into(),
+            )
+            .unwrap()
+            .build()
+            .unwrap(),
+    );
+    let a = IdentityKeyPair::generate();
+    let b = IdentityKeyPair::generate();
+    let (a, b) = if a.public_key() < b.public_key() {
+        (a, b)
+    } else {
+        (b, a)
+    };
+    let pa = PeerIdentity::new(a.public_key());
+    let pb = PeerIdentity::new(b.public_key());
+    let ex = Exchange::new([42; 16]).unwrap();
+    let sa = tokio::net::UdpSocket::bind("127.0.0.1:0").await.unwrap();
+    let sb = tokio::net::UdpSocket::bind("127.0.0.1:0").await.unwrap();
+    let aa = sa.local_addr().unwrap();
+    let ab = sb.local_addr().unwrap();
+    // Both peers advertise a higher-priority socket that peer policy excludes.
+    let other_a = tokio::net::UdpSocket::bind("127.0.0.1:0").await.unwrap();
+    let other_b = tokio::net::UdpSocket::bind("127.0.0.1:0").await.unwrap();
+    let ga = ice::Gathering::new(vec![other_a, sa], &[], ex, a.clone(), pb)
+        .await
+        .unwrap();
+    let gb = ice::Gathering::new(vec![other_b, sb], &[], ex, b, pa)
+        .await
+        .unwrap();
+    let oa = ga.offer().unwrap();
+    let ob = gb.offer().unwrap();
+    match_offers(&oa, &ob, pa, pb).unwrap();
+    let rejected = ice::Gathering::new(
+        vec![tokio::net::UdpSocket::bind("127.0.0.1:0").await.unwrap()],
+        &[],
+        ex,
+        a,
+        pb,
+    )
+    .await
+    .unwrap();
+    assert_ne!(rejected.offer().unwrap(), oa);
+    assert!(matches!(
+        rejected
+            .connect_quion(&ob, QuionRole::Client(config, "localhost".into()), |_| {
+                false
+            })
+            .await,
+        Err(Error::Exhausted)
+    ));
+    let (mut x, mut y) = tokio::try_join!(
+        ga.connect_quion(&ob, client, move |a| a == ab),
+        gb.connect_quion(&oa, server, move |a| a == aa)
+    )
+    .unwrap();
+    assert_eq!((x.local_address(), x.remote_address()), (aa, ab));
+    assert_eq!((y.local_address(), y.remote_address()), (ab, aa));
+    // Exercise backpressure across the bounded ICE queues and multiple
+    // congestion windows before acknowledging delivery on the reverse path.
+    let data = vec![0x53; 256 * 1024];
+    let ((), received) = tokio::time::timeout(std::time::Duration::from_secs(10), async {
+        tokio::try_join!(
+            x.channel.send_application(&data),
+            y.channel.recv_application()
+        )
+    })
+    .await
+    .expect("nominated stream stalled")
+    .unwrap();
+    assert_eq!(received, data);
+    y.channel.send_application(b"receipt").await.unwrap();
+    assert_eq!(x.channel.recv_application().await.unwrap(), b"receipt");
+    tokio::join!(x.close(), y.close());
+    tokio::time::timeout(std::time::Duration::from_secs(2), async {
+        for addr in [aa, ab] {
+            while tokio::net::UdpSocket::bind(addr).await.is_err() {
+                tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+            }
+        }
+    })
+    .await
+    .expect("ICE driver retained a socket");
+}
+
+#[cfg(feature = "lan")]
+#[tokio::test]
+async fn lan_invitation_binds_the_protocol_endpoint_and_certificate() {
+    use lan::{Protocol, Service};
+    let a = IdentityKeyPair::generate();
+    let b = IdentityKeyPair::generate();
+    let pa = PeerIdentity::new(a.public_key());
+    let pb = PeerIdentity::new(b.public_key());
+    let ex = Exchange::new([9; 16]).unwrap();
+    let addr = "127.0.0.1:2048".parse().unwrap();
+    for (protocol, other) in [
+        (Protocol::Quic, Protocol::Muxtls),
+        (Protocol::Muxtls, Protocol::Quic),
+    ] {
+        let service = Service::new(protocol, b"leaf").unwrap();
+        let mut bytes = service.advertise(ex, &b, pa, &[addr]).unwrap();
+        let verify = |bytes: &[u8], protocol| lan::verify(bytes, protocol, ex, pb, a.public_key());
+        assert!(verify(&bytes, other).is_err());
+        assert!(candidates(&bytes, ex, pb, a.public_key()).is_err());
+        let profile = verify(&bytes, protocol).unwrap();
+        bytes[0] ^= 1;
+        assert!(verify(&bytes, protocol).is_err());
+        for (p, remote, cert) in [
+            (protocol, addr, b"fake"),
+            (protocol, "127.0.0.1:2049".parse().unwrap(), b"leaf"),
+            (other, addr, b"leaf"),
+        ] {
+            let (tx, mut rx) = tokio::io::duplex(1024);
+            assert!(matches!(
+                profile.connect(tx, p, remote, cert, a.clone()).await,
+                Err(Error::Offer)
+            ));
+            assert_eq!(
+                tokio::io::AsyncReadExt::read(&mut rx, &mut [0])
+                    .await
+                    .unwrap(),
+                0
+            );
+        }
+        let (tx, rx) = tokio::io::duplex(4096);
+        let (mut x, mut y) = tokio::try_join!(
+            profile.connect(tx, protocol, addr, b"leaf", a.clone()),
+            service.accept(rx, ex, b.clone(), pa)
+        )
+        .unwrap();
+        x.send_application(b"lan").await.unwrap();
+        assert_eq!(y.recv_application().await.unwrap(), b"lan");
+    }
+}
+
+#[cfg(feature = "lan")]
+#[tokio::test]
+async fn dns_sd_separates_signed_udp_and_tcp_listeners() {
+    use lan::{Protocol, Service};
+    let udp = tokio::net::UdpSocket::bind("127.0.0.1:0").await.unwrap();
+    let tcp = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let a = IdentityKeyPair::generate();
+    let b = IdentityKeyPair::generate();
+    let pa = PeerIdentity::new(a.public_key());
+    let pb = PeerIdentity::new(b.public_key());
+    let exchange = Exchange::new([21; 16]).unwrap();
+    for (protocol, addr) in [
+        (Protocol::Quic, udp.local_addr().unwrap()),
+        (Protocol::Muxtls, tcp.local_addr().unwrap()),
+    ] {
+        let service = Service::new(protocol, b"test-certificate").unwrap();
+        let _ad =
+            lan::publish_secure(addr, service, exchange, b.clone(), pa, Some(addr.ip())).unwrap();
+        let found = lan::discover_secure(
+            protocol,
+            exchange,
+            pb,
+            a.public_key(),
+            Some(addr.ip()),
+            std::time::Duration::from_secs(8),
+        )
+        .await
+        .unwrap();
+        assert_eq!(found.addresses(), &[addr]);
+    }
+}

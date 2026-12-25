@@ -1,7 +1,6 @@
 //! Optional independent ICE wire tests. The Python peer uses only loopback.
 use super::*;
-use quinn::AsyncUdpSocket as _;
-use std::{io::IoSliceMut, process::Stdio};
+use std::process::Stdio;
 use tokio::io::{AsyncBufReadExt, BufReader};
 
 #[test]
@@ -106,6 +105,26 @@ async fn exchange(local_controls: bool, python_controls: bool) {
         tokio::time::sleep(Duration::from_secs(32)).await;
     }
     socket.socket.writable().await.unwrap();
+    exchange_datagrams(socket).await;
+    assert!(child.wait().await.unwrap().success());
+}
+
+#[cfg(feature = "ice-quion")]
+async fn exchange_datagrams(socket: socket::NominatedSocket) {
+    use quion::PacketIo;
+    let remote = socket.remote;
+    let path = quion_path::Path::new(socket);
+    path.try_send(remote, b"ping").unwrap();
+    std::future::poll_fn(|cx| path.poll_readable(cx)).await;
+    let (reply, source) = path.try_recv().unwrap().unwrap();
+    assert_eq!(source, remote);
+    assert_eq!(reply, b"pong");
+}
+
+#[cfg(not(feature = "ice-quion"))]
+async fn exchange_datagrams(socket: socket::NominatedSocket) {
+    use quinn::AsyncUdpSocket as _;
+    use std::io::IoSliceMut;
     socket
         .try_send(&quinn::udp::Transmit {
             destination: socket.remote,
@@ -121,5 +140,4 @@ async fn exchange(local_controls: bool, python_controls: bool) {
         .await
         .unwrap();
     assert_eq!(&buffer[..meta[0].len], b"pong");
-    assert!(child.wait().await.unwrap().success());
 }

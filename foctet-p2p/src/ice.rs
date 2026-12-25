@@ -17,6 +17,10 @@ use tokio::{
 mod consent;
 #[cfg(test)]
 mod interop;
+#[cfg(feature = "ice-quion")]
+mod quion_path;
+#[cfg(feature = "ice-quion")]
+pub use quion_path::{DirectQuion, QUION_ALPN, QuionRole};
 mod socket;
 
 type Route = (SocketAddr, SocketAddr);
@@ -209,6 +213,7 @@ impl Gathering {
         )
     }
 
+    #[cfg(feature = "ice")]
     /// Runs authenticated connectivity checks, regular nomination and a mutually
     /// pinned Foctet handshake over QUIC. The address policy also applies to
     /// peer-reflexive checks and every outbound ICE destination.
