@@ -566,10 +566,10 @@ mod tests {
                 SecureMessageChannel::from_active_session(PendingTransport, &session).unwrap();
             let mut cx = Context::from_waker(Waker::noop());
             if receive {
-                let mut future = Box::pin(channel.recv_message());
+                let mut future = std::pin::pin!(channel.recv_message());
                 assert!(future.as_mut().poll(&mut cx).is_pending());
             } else {
-                let mut future = Box::pin(channel.send_message(0, 0, b"payload"));
+                let mut future = std::pin::pin!(channel.send_message(0, 0, b"payload"));
                 assert!(future.as_mut().poll(&mut cx).is_pending());
             }
             assert!(channel.is_terminal());

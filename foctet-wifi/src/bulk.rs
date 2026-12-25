@@ -11,8 +11,10 @@ pub struct Measurement {
 }
 impl Measurement {
     pub fn mbps(self) -> Option<f64> {
-        (!self.elapsed.is_zero())
-            .then(|| 8.0 * self.verified_bytes as f64 / self.elapsed.as_secs_f64() / 1e6)
+        if self.elapsed.is_zero() {
+            return None;
+        }
+        Some(8.0 * self.verified_bytes as f64 / self.elapsed.as_secs_f64() / 1e6)
     }
 }
 pub(crate) fn parse(b: &[u8]) -> Result<u8> {
