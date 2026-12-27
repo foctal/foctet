@@ -184,10 +184,15 @@ pub(crate) async fn start(
                     },
                 ),
             ));
-            let _ = link
-                .shared
-                .error
-                .set(result.err().unwrap_or(BleError::Closed));
+            // A radio failure also wakes native ATT callbacks. If a callback
+            // drops its reply receiver while the link is servicing the same
+            // request, preserve the queued failure over the secondary cancellation.
+            let error = match result {
+                Err(BleError::Cancelled) => failure.try_recv().unwrap_or(BleError::Cancelled),
+                Err(error) => error,
+                Ok(()) => BleError::Closed,
+            };
+            let _ = link.shared.error.set(error);
         })
         .map_err(|_| BleError::Transport)?;
     let setup = setup
