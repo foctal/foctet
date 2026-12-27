@@ -85,6 +85,12 @@ with `foctet_transport::SplitIo::from_split(recv, send)`. Call `connect`
 once. Only opposite sides of one tenant and circuit are matched. A second
 registration for an active circuit is rejected on either carrier.
 
+During QUIC admission, the relay sends a generic application close without a
+reason on rejection. For an unlisted client certificate it waits up to 250 ms
+for the first stream to open so the client can receive the close. It reads no
+circuit data from that stream. Delivery of the close is best effort. Revoking
+an active circuit immediately aborts the connection and discards queued writes.
+
 Source limits count admitted legs across both transports. TCP reserves a
 slot before TLS. QUIC performs address validation and handshake admission
 inside Quion first, with Retry, a pending-handshake cap and an endpoint

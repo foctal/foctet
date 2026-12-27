@@ -132,7 +132,7 @@ async fn exercise(mode: Option<&str>) {
             let (tx, rx) = conn.open_bi().await.unwrap();
             (conn, SplitIo::from_split(rx, tx))
         };
-        let (_unknown, bad) = mux(unknown).await;
+        let (_unknown, bad) = mux(unknown.clone()).await;
         assert!(
             connect(bad, [1; 16], circuit, own.clone(), pb)
                 .await
@@ -145,6 +145,40 @@ async fn exercise(mode: Option<&str>) {
                 native::{Client, Protocol},
                 selection::Preference,
             };
+            if mode.is_none() {
+                // Reject a trusted but unlisted certificate over QUIC. The
+                // shared UDP listener must still serve the next circuit after
+                // this peer disconnects, including on Windows.
+                let unlisted = Client::new(unknown, "localhost").unwrap();
+                let rejected = tokio::time::timeout(
+                    std::time::Duration::from_secs(4),
+                    connect_auto(
+                        &unlisted,
+                        Preference::Auto,
+                        address,
+                        [1; 16],
+                        circuit,
+                        own.clone(),
+                        pb,
+                    ),
+                )
+                .await
+                .expect("unlisted QUIC client waited for the circuit timeout");
+                // The close can arrive before stream creation or during registration.
+                use foctet_relay::ConnectError;
+                use foctet_transport::{native::Error, selection::DialError};
+                match rejected {
+                    Err(ConnectError::Carrier(DialError::Terminal(Error::Quic(
+                        quion::ConnectionError::ApplicationClosed { code, reason },
+                    )))) => {
+                        assert_eq!(code.into_inner(), 1);
+                        assert!(reason.is_empty());
+                    }
+                    Err(ConnectError::Circuit(_)) => {}
+                    Err(e) => panic!("unexpected relay failure: {e}"),
+                    Ok(_) => panic!("unlisted relay client was admitted"),
+                }
+            }
             // Bind without reading to emulate a firewall dropping UDP.
             let sink = if mode == Some("muxtls") {
                 Some(tokio::net::UdpSocket::bind(address).await.unwrap())
