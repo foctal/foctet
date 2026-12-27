@@ -130,6 +130,11 @@ and orderly close. Verify actual radio cleanup separately.
   during setup and transfer, loss of the selected network, and reconnection.
   Confirm the app releases its listener, temporary profile and radio
   registrations. Remove any separately provisioned test service.
+- On Windows, repeat group owner shutdown with both immediate approval and
+  a delayed response to the station prompt. Keep the host process running
+  after close. Verify the virtual adapter disconnects, check the application
+  log for delayed Wi-Fi Direct faults and start a second invitation. A
+  completed TCP transfer alone does not verify publisher teardown.
 - Share only aggregate results. Omit credentials, public pins, network
   names, device identifiers, addresses and raw platform logs.
 
