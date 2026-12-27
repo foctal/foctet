@@ -30,7 +30,8 @@ transport-websock = ["dep:websock-proto", "dep:futures-util"]
 # Native multiplexed-WebSocket byte-stream helpers (require a Tokio runtime).
 transport-websock-mux = ["transport-websock", "runtime-tokio", "dep:websock-tungstenite-mux"]
 transport-quion = ["runtime-tokio", "dep:quion"]
-transport-webtrans-quion = ["runtime-tokio", "dep:webtrans", "webtrans/quion", "dep:bytes"]
+# Apply the same Quion patch floor when only WebTransport is enabled.
+transport-webtrans-quion = ["runtime-tokio", "dep:quion", "dep:webtrans", "webtrans/quion", "dep:bytes"]
 transport-quinn = ["runtime-tokio", "dep:quinn", "dep:bytes"]
 # Browser WebTransport datagram adapter (wasm32 only): implements
 # `DatagramTransport` over a `WebTransport.datagrams` duplex handed in from JS.

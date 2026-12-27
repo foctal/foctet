@@ -1196,7 +1196,7 @@ checksum = "3f9eec918d3f24069decb9af1554cad7c880e2da24a9afd88aca000531ab82c1"
 
 [[package]]
 name = "foctet"
-version = "0.10.0"
+version = "0.10.1"
 dependencies = [
  "ed25519-dalek",
  "foctet-archive",
@@ -1217,7 +1217,7 @@ dependencies = [
 
 [[package]]
 name = "foctet-archive"
-version = "0.10.0"
+version = "0.10.1"
 dependencies = [
  "blake3",
  "chacha20",
@@ -1239,7 +1239,7 @@ dependencies = [
 
 [[package]]
 name = "foctet-ble"
-version = "0.10.0"
+version = "0.10.1"
 dependencies = [
  "async-channel",
  "bluer",
@@ -1259,7 +1259,7 @@ dependencies = [
 
 [[package]]
 name = "foctet-core"
-version = "0.10.0"
+version = "0.10.1"
 dependencies = [
  "bytes",
  "chacha20poly1305",
@@ -1299,7 +1299,7 @@ dependencies = [
 
 [[package]]
 name = "foctet-http"
-version = "0.10.0"
+version = "0.10.1"
 dependencies = [
  "axum",
  "foctet-core",
@@ -1321,7 +1321,7 @@ dependencies = [
 
 [[package]]
 name = "foctet-nan"
-version = "0.10.0"
+version = "0.10.1"
 dependencies = [
  "async-channel",
  "blake3",
@@ -1336,7 +1336,7 @@ dependencies = [
 
 [[package]]
 name = "foctet-p2p"
-version = "0.10.0"
+version = "0.10.1"
 dependencies = [
  "base64 0.22.1",
  "crab_nat",
@@ -1367,7 +1367,7 @@ dependencies = [
 
 [[package]]
 name = "foctet-relay"
-version = "0.10.0"
+version = "0.10.1"
 dependencies = [
  "foctet-core",
  "foctet-transport",
@@ -1384,7 +1384,7 @@ dependencies = [
 
 [[package]]
 name = "foctet-storage"
-version = "0.10.0"
+version = "0.10.1"
 dependencies = [
  "base64 0.22.1",
  "foctet-core",
@@ -1404,7 +1404,7 @@ dependencies = [
 
 [[package]]
 name = "foctet-storage-wire"
-version = "0.10.0"
+version = "0.10.1"
 dependencies = [
  "base64 0.22.1",
  "foctet-core",
@@ -1419,7 +1419,7 @@ dependencies = [
 
 [[package]]
 name = "foctet-sync"
-version = "0.10.0"
+version = "0.10.1"
 dependencies = [
  "base64 0.22.1",
  "blake3",
@@ -1445,7 +1445,7 @@ dependencies = [
 
 [[package]]
 name = "foctet-transport"
-version = "0.10.0"
+version = "0.10.1"
 dependencies = [
  "bytes",
  "clap",
@@ -1473,7 +1473,7 @@ dependencies = [
 
 [[package]]
 name = "foctet-wasm"
-version = "0.10.0"
+version = "0.10.1"
 dependencies = [
  "foctet-core",
  "foctet-http",
@@ -1491,7 +1491,7 @@ dependencies = [
 
 [[package]]
 name = "foctet-wifi"
-version = "0.10.0"
+version = "0.10.1"
 dependencies = [
  "async-channel",
  "blake3",
@@ -2997,9 +2997,9 @@ dependencies = [
 
 [[package]]
 name = "quion"
-version = "0.4.0"
+version = "0.4.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "730d48907a198caf35d543cd5e6b5830002d8bb8b08cfb27c966ff82cb01c8c7"
+checksum = "14b4e261119eb4c6540ba772359c45b78fccd5d20e5366c39dc2302ee0728ef9"
 dependencies = [
  "bytes",
  "event-listener",
@@ -3017,13 +3017,14 @@ dependencies = [
  "tokio",
  "tracing",
  "web-time",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
 name = "quion-proto"
-version = "0.4.0"
+version = "0.4.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "486b11dc8472ca4e1ebb0cb902cf822a4b136a767ddfda5b408aa9707596a5c8"
+checksum = "9a8a1a11161eaab3e1098781c96379bcffd71b0c6fb282ed64af44b9bae18106"
 dependencies = [
  "aes-gcm",
  "bytes",
@@ -3040,9 +3041,9 @@ dependencies = [
 
 [[package]]
 name = "quion-udp"
-version = "0.4.0"
+version = "0.4.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b3375516c50813a183b7df5b43cac012c6bf74c5a8fc9b472995092397e6856e"
+checksum = "728eec386579b7575ebc8a08e0d9717786d2f83b0d91a2b0876ab2c52836174d"
 dependencies = [
  "libc",
  "smallvec",
