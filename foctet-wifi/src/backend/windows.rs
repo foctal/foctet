@@ -112,9 +112,18 @@ pub(super) fn probe() -> Result<WifiCapabilities> {
     }
     Ok(c)
 }
-pub(super) struct Apartment;
+pub(super) struct Apartment {
+    published: bool,
+}
 impl Drop for Apartment {
     fn drop(&mut self) {
+        // The publisher is already released. Windows can still dispatch
+        // native cleanup after Stopped and adapter disconnection. Give it
+        // a bounded grace period before the last MTA worker can exit.
+        // No listener, publisher or application callback is retained here.
+        if self.published {
+            thread::sleep(Duration::from_millis(750));
+        }
         // SAFETY: paired with successful RoInitialize on this worker.
         unsafe { RoUninitialize() }
     }
@@ -145,6 +154,7 @@ pub(super) enum Radio {
     Host {
         publisher: Publisher,
         token: i64,
+        stopped: std::sync::mpsc::Receiver<()>,
         before: Vec<InterfaceAddress>,
         _apartment: Apartment,
     },
@@ -168,7 +178,7 @@ impl Radio {
         if host.is_some() {
             // SAFETY: fresh dedicated thread. Apartment guard balances this call.
             unsafe { RoInitialize(RO_INIT_MULTITHREADED) }.map_err(error)?;
-            let apartment = Apartment;
+            let mut apartment = Apartment { published: false };
             let before = interfaces()?;
             if before.iter().any(|i| i.up && virtual_wifi(i)) {
                 return Err(Conflict);
@@ -187,27 +197,35 @@ impl Radio {
                 .map_err(error)?;
             legacy.SetPassphrase(&password).map_err(error)?;
             let port = p.clone();
+            let (notify, stopped) = std::sync::mpsc::sync_channel(1);
             let token = publisher
                 .StatusChanged(&TypedEventHandler::<Publisher, Changed>::new(
                     move |_, event| {
-                        if let Some(event) = event.as_ref()
-                            && event.Status()? == Status::Aborted
-                        {
-                            port.fail(Conflict)
+                        if let Some(event) = event.as_ref() {
+                            let status = event.Status()?;
+                            if status == Status::Aborted {
+                                port.fail(Conflict);
+                            }
+                            if matches!(status, Status::Stopped | Status::Aborted) {
+                                let _ = notify.try_send(());
+                            }
                         }
                         Ok(())
                     },
                 ))
                 .map_err(error)?;
-            let radio = Self::Host {
-                publisher: publisher.clone(),
+            if let Err(e) = p.check().and_then(|()| publisher.Start().map_err(error)) {
+                let _ = publisher.RemoveStatusChanged(token);
+                return Err(e);
+            }
+            apartment.published = true;
+            Ok(Self::Host {
+                publisher,
                 token,
+                stopped,
                 before,
                 _apartment: apartment,
-            };
-            p.check()?;
-            publisher.Start().map_err(error)?;
-            Ok(radio)
+            })
         } else {
             if device.isState != wlan_interface_state_disconnected {
                 return Err(Conflict);
@@ -300,10 +318,20 @@ impl Drop for Radio {
     fn drop(&mut self) {
         match self {
             Self::Host {
-                publisher, token, ..
+                publisher,
+                token,
+                stopped,
+                ..
             } => {
+                // Stop can return before the group owner has shut down.
+                // Keep the publisher, handler and MTA alive until the terminal
+                // event. Bound the wait on this dedicated worker to stay
+                // within the five-second lease cleanup budget.
+                let running = matches!(publisher.Status(), Ok(Status::Started));
+                if publisher.Stop().is_ok() && running {
+                    let _ = stopped.recv_timeout(Duration::from_secs(3));
+                }
                 let _ = publisher.RemoveStatusChanged(*token);
-                let _ = publisher.Stop();
             }
             Self::Station { wlan, id, ssid } => {
                 *NOTICE.lock().unwrap() = None;

@@ -14,6 +14,8 @@ struct Side {
     ack: Option<u64>,
 }
 struct Air {
+    #[cfg(test)]
+    teardown: [Option<async_channel::Receiver<Result<()>>>; 2],
     sides: [Side; 2],
     fragment: usize,
     capacity: usize,
@@ -34,6 +36,8 @@ pub fn pair() -> (WifiAdapter, WifiAdapter) {
 /// Limit receive fragments and each direction's buffered bytes.
 pub fn controlled(fragment: usize, capacity: usize) -> (WifiAdapter, WifiAdapter, Control) {
     let control = Control(Arc::new(Mutex::new(Air {
+        #[cfg(test)]
+        teardown: Default::default(),
         sides: Default::default(),
         fragment: fragment.clamp(1, BLOCK),
         capacity: capacity.clamp(BLOCK, 1024 * 1024),
@@ -42,6 +46,13 @@ pub fn controlled(fragment: usize, capacity: usize) -> (WifiAdapter, WifiAdapter
     (adapter(), adapter(), control)
 }
 impl Control {
+    #[cfg(test)]
+    pub(crate) fn delay_teardown(&self, station: bool) -> async_channel::Sender<Result<()>> {
+        let (tx, rx) = async_channel::bounded(1);
+        self.0.lock().unwrap().teardown[station as usize] = Some(rx);
+        tx
+    }
+
     pub fn port(&self, station: bool) -> Option<Port> {
         self.0.lock().unwrap().sides[station as usize].port.clone()
     }
@@ -154,6 +165,11 @@ impl Backend for Radio {
     }
 }
 impl Session for Link {
+    #[cfg(test)]
+    fn stopped(&self) -> Option<async_channel::Receiver<Result<()>>> {
+        self.control.0.lock().unwrap().teardown[self.index].take()
+    }
+
     fn read(&self, id: u64) -> Result<()> {
         let mut air = self.control.0.lock().unwrap();
         air.sides[self.index].read = Some(id);

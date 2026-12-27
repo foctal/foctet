@@ -20,11 +20,21 @@ pub(super) enum Owner {
 }
 
 #[cfg(feature = "dual-server")]
-pub(super) struct Quic(quion::Connection);
+pub(super) struct Quic {
+    connection: quion::Connection,
+    forwarding: bool,
+}
 #[cfg(feature = "dual-server")]
 impl Drop for Quic {
     fn drop(&mut self) {
-        self.0.abort();
+        if self.forwarding {
+            // Discard pending writes immediately, including on revocation.
+            self.connection.abort();
+        } else {
+            // No forwarded bytes exist during admission. Signal rejection
+            // without disclosing which admission check failed.
+            self.connection.close(1u32.into(), b"");
+        }
     }
 }
 
@@ -164,7 +174,7 @@ impl Listeners {
                 incoming=ep.accept()=>{
                     let connection = incoming.ok_or("QUIC endpoint closed")?.await?;
                     let peer = connection.remote_address();
-                    return Ok((Incoming::Quic(Quic(connection)),peer))
+                    return Ok((Incoming::Quic(Quic { connection, forwarding: false }),peer))
                 }
             }
         }
@@ -219,10 +229,10 @@ impl Incoming {
             }
             #[cfg(feature = "dual-server")]
             Self::Quic(q) => {
-                if q.0.alpn_protocol().as_deref() != Some(QUIC_ALPN) {
+                if q.connection.alpn_protocol().as_deref() != Some(QUIC_ALPN) {
                     return Err(denied().into());
                 }
-                let cert = q.0.peer_identity().ok_or_else(denied)?;
+                let cert = q.connection.peer_identity().ok_or_else(denied)?;
                 Ok((Sha256::digest(cert).into(), Owner::Quic(q), None))
             }
         }
@@ -230,6 +240,23 @@ impl Incoming {
 }
 
 impl Owner {
+    #[cfg(feature = "dual-server")]
+    pub async fn reject_unlisted(&self) {
+        if let Self::Quic(q) = self {
+            // A close before the client finishes opening its first stream
+            // can be lost during handshake confirmation. Allow one bounded
+            // opportunity to open it. Never read a circuit or forward bytes.
+            let _ = timeout(Duration::from_millis(250), q.connection.accept_bi()).await;
+        }
+    }
+
+    pub fn begin_forwarding(&mut self) {
+        #[cfg(feature = "dual-server")]
+        if let Self::Quic(q) = self {
+            q.forwarding = true;
+        }
+    }
+
     pub async fn stream(&self, tls: Option<Box<dyn Stream>>) -> Result<Box<dyn Stream>, Failure> {
         match self {
             Self::Tls => tls.ok_or_else(|| "missing TLS stream".into()),
@@ -240,7 +267,7 @@ impl Owner {
             }
             #[cfg(feature = "dual-server")]
             Self::Quic(q) => {
-                let (tx, rx) = q.0.accept_bi().await?;
+                let (tx, rx) = q.connection.accept_bi().await?;
                 Ok(Box::new(SplitIo::from_split(rx, tx)))
             }
         }

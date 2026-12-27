@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.10.1]
+
+The public API and Draft v0 wire format are unchanged. Rebuild clients and
+relay services to pick up the transport fixes.
+
+- Require Quion 0.4.1 for native QUIC and the Quion WebTransport adapter.
+  This includes Windows UDP receive fixes for unreachable peers and oversized
+  datagrams on shared sockets.
+- Signal a generic QUIC close when the relay rejects a connection before
+  forwarding. Keep immediate aborts for active circuits on revocation.
+- Preserve the original Bluetooth radio failure when an outstanding GATT
+  reply is cancelled during teardown.
+- Wait for Windows Wi-Fi Direct publisher shutdown and allow pending native
+  cleanup to finish before releasing the WinRT apartment.
+- Wait for bounded backend cleanup on explicit Wi-Fi channel close, including
+  after a cancelled operation or a failed close exchange.
+
 ## [0.10.0]
 
 Upgrade Foctet crates used together from 0.9 to 0.10. The Draft v0 wire

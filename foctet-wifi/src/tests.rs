@@ -530,6 +530,34 @@ fn cancelled_sink_and_progress_accounting() {
 }
 
 #[test]
+fn failed_close_waits_for_radio_release_and_preserves_the_cause() {
+    block_on(async {
+        let (host, guest, control) = testing::controlled(512, 4096);
+        let (a, b) = open(host, guest).await;
+        let released = control.delay_teardown(false);
+        drop(b);
+        let mut close = Box::pin(a.close());
+        assert!(poll_once(close.as_mut()).await.is_none());
+        released.try_send(Err(WifiError::Cleanup)).unwrap();
+        assert_eq!(close.await, Err(WifiError::NetworkLost));
+    });
+}
+
+#[test]
+fn cancelled_receive_can_still_await_radio_release() {
+    block_on(async {
+        let (host, guest, control) = testing::controlled(512, 4096);
+        let (mut a, _b) = open(host, guest).await;
+        let released = control.delay_teardown(false);
+        assert!(poll_once(a.recv()).await.is_none());
+        let mut close = Box::pin(a.close());
+        assert!(poll_once(close.as_mut()).await.is_none());
+        released.try_send(Ok(())).unwrap();
+        assert_eq!(close.await, Err(WifiError::Closed));
+    });
+}
+
+#[test]
 fn late_success_and_teardown_error() {
     use backend::{Port, Session};
     use std::sync::{

@@ -24,15 +24,27 @@ def dependencies(package, *features):
     return versions
 
 
-def require_series(graph, name, series):
+def require_series(graph, name, series, minimum_patch=0):
     versions = graph.get(name, set())
-    if len(versions) != 1 or not next(iter(versions)).startswith(f"v{series}."):
-        raise SystemExit(f"Expected one {name} {series}.x, found {sorted(versions)}")
+    prefix = f"v{series}."
+    if len(versions) == 1:
+        version = next(iter(versions))
+        patch = version[len(prefix):].split("+", 1)[0]
+        if version.startswith(prefix) and patch.isdecimal() and int(patch) >= minimum_patch:
+            return
+    raise SystemExit(
+        f"Expected one {name} {series}.x (patch >= {minimum_patch}), found {sorted(versions)}"
+    )
+
+
+def require_quion(graph):
+    for name in ("quion", "quion-proto", "quion-udp"):
+        require_series(graph, name, "0.4", minimum_patch=1)
 
 
 def quion_only(features):
     graph = dependencies("foctet", "--no-default-features", "--features", features)
-    require_series(graph, "quion", "0.4")
+    require_quion(graph)
     unexpected = graph.keys() & {"quinn", "quinn-proto", "quinn-udp"}
     if unexpected:
         raise SystemExit(f"Unexpected dependencies for {features}: {sorted(unexpected)}")
@@ -46,8 +58,7 @@ def main():
 
     # Direct and WebTransport adapters must agree on the same Quion types.
     adapters = dependencies("foctet-transport", "--all-features")
-    for name in ("quion", "quion-proto", "quion-udp"):
-        require_series(adapters, name, "0.4")
+    require_quion(adapters)
     require_series(adapters, "webtrans", "0.8")
     require_series(adapters, "websock-proto", "0.7")
 

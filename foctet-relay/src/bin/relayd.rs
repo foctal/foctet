@@ -124,10 +124,11 @@ async fn admit(
 ) -> Result<(Route, bool, Carrier), Failure> {
     let deadline = Instant::now() + Duration::from_secs(5);
     let (digest, owner, tls) = timeout_at(deadline, incoming.authenticate()).await??;
-    let entry = acl
-        .get(&digest)
-        .ok_or(io::ErrorKind::PermissionDenied)
-        .map_err(io::Error::from)?;
+    let Some(entry) = acl.get(&digest) else {
+        #[cfg(feature = "dual-server")]
+        owner.reject_unlisted().await;
+        return Err(io::Error::from(io::ErrorKind::PermissionDenied).into());
+    };
     let permits = [
         global,
         source,
@@ -242,8 +243,10 @@ async fn main() -> Result<(), Failure> {
                         entry.insert((side,Instant::now()+Duration::from_secs(30),carrier));
                     }
                     Entry::Occupied(entry) if entry.get().0 != side => {
-                        let (_,_,(other,other_permit)) = entry.remove();
-                        let (stream,permit) = carrier;
+                        let (_,_,(other,mut other_permit)) = entry.remove();
+                        let (stream,mut permit) = carrier;
+                        other_permit.0.begin_forwarding();
+                        permit.0.begin_forwarding();
                         let (cancel,revoked) = tokio::sync::oneshot::channel();
                         active.insert(route,Some(cancel));
                         sessions.spawn(async move {
