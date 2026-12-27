@@ -128,7 +128,10 @@ starts at readiness and the station lifetime at request creation (1–120 s,
 default 90 s). Neither clock depends on wall time. Preparation, consent,
 addressing, TCP dial, authentication and confirmation have respective limits
 of 30, 60, 30, 10, 15 and 5 seconds, bounded by the invitation. Close and
-native cleanup each have a five-second budget. A confirmed stream can outlive
+native cleanup each have a five-second budget. Explicit channel close waits
+for backend cleanup even after a cancelled operation or failed close exchange.
+The original exchange error takes precedence over a cleanup error. Dropping
+the channel starts cleanup without waiting. A confirmed stream can outlive
 the invitation.
 
 Negotiate 4–256 KiB DATA (64 KiB default). Bulk chunks lose one byte for

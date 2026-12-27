@@ -323,19 +323,26 @@ impl WifiChannel {
         self.metrics.lock().unwrap().received += bytes.len() as u64;
         Ok(bytes)
     }
+    /// Wait for bounded native cleanup even if the close exchange fails
+    /// or a cancelled operation has already retired the stream.
     pub async fn close(mut self) -> std::result::Result<(), WifiError> {
-        let mut wire = self.wire.take().ok_or(WifiError::Closed)?;
+        let result = self.close_wire().await;
+        self.lease.stop(WifiError::Closed);
+        let cleanup = self.lease.cleanup().await;
+        result.and(cleanup)
+    }
+
+    async fn close_wire(&mut self) -> std::result::Result<(), WifiError> {
+        let wire = self.wire.as_mut().ok_or(WifiError::Closed)?;
         timed(Phase::Close, Duration::from_secs(5), async {
-            write(&mut wire, Record::Close).await?;
-            match profile::decode(&read(&mut wire).await?)? {
+            write(wire, Record::Close).await?;
+            match profile::decode(&read(wire).await?)? {
                 Record::Close | Record::Closed => Ok(()),
                 _ => Err(WifiError::Malformed),
             }
         })
         .await
-        .map_err(|e| self.lease.cause().unwrap_or(e))?;
-        self.lease.stop(WifiError::Closed);
-        self.lease.cleanup().await
+        .map_err(|e| self.lease.cause().unwrap_or(e))
     }
 }
 impl SecureChannel for WifiChannel {
