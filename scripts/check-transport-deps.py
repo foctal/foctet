@@ -52,6 +52,23 @@ def quion_only(features):
 
 
 def main():
+    portable = dependencies("foctet-discovery", "--no-default-features")
+    forbidden = portable.keys() & {"tokio", "netdev", "worker", "foctet-p2p", "foctet-transport"}
+    if forbidden:
+        raise SystemExit(f"Unexpected portable dependencies: {sorted(forbidden)}")
+
+    for feature in ("endpoint", "endpoint-lan", "endpoint-internet", "endpoint-ice-quion"):
+        graph = dependencies("foctet", "--no-default-features", "--features", feature)
+        forbidden = {"foctet-relay", "foctet-sync", "igd-next", "crab_nat", "quinn", "worker"}
+        if feature != "endpoint-ice-quion":
+            forbidden.update({"rice-proto", "turn-client-proto"})
+        if feature in ("endpoint", "endpoint-lan"):
+            forbidden.update({"tokio-tungstenite", "quion", "stun-types"})
+        else:
+            require_quion(graph)
+        if forbidden.intersection(graph):
+            raise SystemExit(f"Unexpected {feature} dependencies: {sorted(forbidden.intersection(graph))}")
+
     native = quion_only("p2p-lan-auto,p2p-ice-quion,relay-client")
     require_series(native, "muxtls", "0.6")
     quion_only("transport-webtrans-quion")

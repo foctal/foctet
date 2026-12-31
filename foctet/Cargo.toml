@@ -15,6 +15,13 @@ rustdoc-args = ["--cfg", "docsrs"]
 
 [features]
 default = []
+discovery = ["dep:foctet-discovery"]
+endpoint = ["discovery", "dep:foctet-endpoint"]
+endpoint-lan = ["endpoint", "foctet-endpoint/lan"]
+endpoint-internet = ["endpoint", "foctet-endpoint/internet"]
+endpoint-ice-quion = ["endpoint-internet", "foctet-endpoint/ice-quion"]
+endpoint-nearby = ["endpoint", "foctet-endpoint/nearby", "wifi-ble", "nan"]
+endpoint-full = ["endpoint-lan", "endpoint-ice-quion", "endpoint-nearby"]
 ble = ["dep:foctet-ble", "foctet-ble/native"]
 wifi = ["dep:foctet-wifi", "foctet-wifi/native"]
 wifi-ble = ["wifi", "ble", "foctet-wifi/ble"]
@@ -44,6 +51,7 @@ transport-webtrans-browser = ["transport", "foctet-transport/transport-webtrans-
 transport-quinn = ["transport", "foctet-transport/transport-quinn"]
 
 [dependencies]
+foctet-discovery = { path = "../foctet-discovery", version = "0.10.1", optional = true }
 foctet-sync = { path = "../foctet-sync", version = "0.10.1", optional = true }
 foctet-storage-wire = { path = "../foctet-storage-wire", version = "0.10.1", optional = true }
 foctet-core = { workspace = true }
@@ -54,6 +62,7 @@ sha2.workspace = true
 x25519-dalek.workspace = true
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+foctet-endpoint = { path = "../foctet-endpoint", version = "0.10.1", optional = true }
 foctet-ble = { path = "../foctet-ble", version = "0.10.1", optional = true, default-features = false }
 foctet-wifi = { path = "../foctet-wifi", version = "0.10.1", optional = true, default-features = false }
 foctet-nan = { path = "../foctet-nan", version = "0.10.1", optional = true, default-features = false }

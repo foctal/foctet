@@ -1202,6 +1202,8 @@ dependencies = [
  "foctet-archive",
  "foctet-ble",
  "foctet-core",
+ "foctet-discovery",
+ "foctet-endpoint",
  "foctet-nan",
  "foctet-p2p",
  "foctet-relay",
@@ -1264,6 +1266,7 @@ dependencies = [
  "bytes",
  "chacha20poly1305",
  "curve25519-dalek",
+ "data-encoding",
  "ed25519-dalek",
  "futures-core",
  "futures-io",
@@ -1282,11 +1285,56 @@ dependencies = [
 ]
 
 [[package]]
+name = "foctet-discovery"
+version = "0.10.1"
+dependencies = [
+ "data-encoding",
+ "foctet-core",
+ "hmac 0.13.0",
+ "proptest",
+ "serde_json",
+ "sha2 0.11.1",
+ "thiserror 2.0.21",
+ "zeroize",
+]
+
+[[package]]
+name = "foctet-endpoint"
+version = "0.10.1"
+dependencies = [
+ "data-encoding",
+ "foctet-ble",
+ "foctet-core",
+ "foctet-discovery",
+ "foctet-nan",
+ "foctet-p2p",
+ "foctet-transport",
+ "foctet-wifi",
+ "futures-util",
+ "getrandom 0.4.3",
+ "mdns-sd",
+ "netdev",
+ "quion",
+ "rcgen",
+ "rustls",
+ "sha2 0.11.1",
+ "simple-dns",
+ "thiserror 2.0.21",
+ "time",
+ "tokio",
+ "tokio-rustls",
+ "tokio-tungstenite",
+ "tokio-util",
+ "webpki-roots 1.0.11",
+]
+
+[[package]]
 name = "foctet-fuzz"
 version = "0.1.0"
 dependencies = [
  "foctet-archive",
  "foctet-core",
+ "foctet-discovery",
  "foctet-http",
  "foctet-nan",
  "foctet-p2p",
@@ -3711,6 +3759,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e3a9fe34e3e7a50316060351f37187a3f546bce95496156754b601a5fa71b76e"
 
 [[package]]
+name = "simple-dns"
+version = "0.13.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8aea2b78df6bbe38fb98d2c8140ada65fb63a314246a0c38626140dd21c69ff7"
+dependencies = [
+ "bitflags",
+]
+
+[[package]]
 name = "siphasher"
 version = "1.0.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4277,6 +4334,7 @@ dependencies = [
  "bytes",
  "futures-core",
  "futures-sink",
+ "futures-util",
  "libc",
  "pin-project-lite",
  "tokio",

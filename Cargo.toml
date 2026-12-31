@@ -3,6 +3,8 @@ resolver = "2"
 members = [
   "foctet",
   "foctet-core",
+  "foctet-discovery",
+  "foctet-endpoint",
   "foctet-ble",
   "foctet-nan",
   "foctet-wifi",
