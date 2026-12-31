@@ -9,6 +9,7 @@ license.workspace = true
 cargo-fuzz = true
 
 [dependencies]
+foctet-discovery = { path = "../foctet-discovery", default-features = false }
 foctet-wifi = { path = "../foctet-wifi" }
 foctet-nan = { path = "../foctet-nan" }
 foctet-sync = { path = "../foctet-sync" }
@@ -121,6 +122,13 @@ bench = false
 [[bin]]
 name = "wifi_profile"
 path = "fuzz_targets/wifi_profile.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "discovery_records"
+path = "fuzz_targets/discovery_records.rs"
 test = false
 doc = false
 bench = false

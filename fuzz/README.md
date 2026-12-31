@@ -13,6 +13,7 @@ cargo install cargo-fuzz --locked
 
 ## Targets
 
+- `discovery_records` checks canonical FD01 records, endpoint IDs and guest cards
 - `storage_formats`: authenticated recovery-share parser and signed streaming files
 - `nan_profile` checks bounded application records after Foctet decryption
 - `frame_parser`: `foctet_core::Frame::from_bytes` (stream frame header/wire)
