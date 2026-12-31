@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- Add canonical Ed25519 endpoint IDs and fallible conversions from legacy pins.
+- Add portable FD01 records, admission checks and deterministic fixtures in
+  `foctet-discovery`. The new discovery profile leaves Draft v0 unchanged.
+- Add opt-in direct connections by ID with LAN discovery, explicit operator
+  profiles, private contacts and guest confirmation in `foctet-endpoint`.
+- Add P2P offer expiry inspection, single-address UDP preparation and
+  pre-signing ICE disclosure checks. Existing signed offers stay compatible.
+
 ## [0.10.1]
 
 The public API and Draft v0 wire format are unchanged. Rebuild clients and

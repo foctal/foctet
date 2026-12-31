@@ -17,11 +17,36 @@ authorization. See the [security model](SECURITY.md) and
 The wire format and APIs may change during `0.x`. See
 [compatibility policy](docs/api-stability.md) and [release notes](CHANGELOG.md).
 
+## Connect by public key
+
+Enable `endpoint-lan` for local DNS-SD discovery and authenticated TCP.
+Both peers need an independently verified public key and the same 16-byte
+namespace. The receiver explicitly authorizes the requester and holds a
+receive lease. No account or hosted service is required.
+
+```rust
+let endpoint = Endpoint::builder()
+    .identity(identity)
+    .namespace(namespace)
+    .discovery(Discovery::local_only())
+    .policy(ConnectionPolicy::DirectOnly)
+    .bind().await?;
+let mut connection = endpoint.connect(peer_id).await?;
+connection.send_record(b"hello").await?;
+```
+
+See the [endpoint examples and network policies](foctet-endpoint/README.md)
+and the [FD01 wire contract](docs/discovery-fd01.md). Internet discovery
+requires an explicitly configured operator. These features are experimental
+and leave facade defaults unchanged.
+
 ## Crates
 
 | Crate | Purpose |
 | --- | --- |
 | `foctet-core` | Framing, cryptography, handshake, rekeying, and replay protection |
+| `foctet-discovery` | Portable FD01 discovery, verification and service transitions (`discovery`) |
+| `foctet-endpoint` | Direct connections by ID, local and optional remote discovery (`endpoint`) |
 | `foctet-http` | HTTP body envelopes and protected request context |
 | `foctet-archive` | Single-file, split, and streaming encrypted archives |
 | `foctet-transport` | Byte-stream, message, and datagram adapters |

@@ -113,3 +113,20 @@ application authorization. See [security and platform boundaries](docs/security-
 
 See [resource limits](docs/resource-limits.md) and
 [operations](docs/operations.md) for sizing, monitoring, and shutdown guidance.
+
+## Endpoint discovery
+
+Treat IDs as public verification keys. Verify their distribution independently.
+Discovery cannot replace a trusted pin. A local observer can test hints for a
+known identity. An operator sees public identities, presence, source addresses,
+timing, sizes and relationships even in private mode. Peers learn path addresses.
+Keep invitations and pair secrets confidential. Compare the full guest code on
+an independent channel before approving. Do not log cards, room headers, ICE
+credentials, socket addresses or candidate records.
+
+Use explicit interface, disclosure and destination policy. Report network
+changes to the owner immediately. Persist revocation in application storage
+before draining the affected endpoint. Stop application work on cancellation
+or authentication failure. Review [FD01](docs/discovery-fd01.md) and the
+[endpoint network policies](foctet-endpoint/README.md#network-policies)
+before enabling remote discovery.
