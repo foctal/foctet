@@ -1,0 +1,53 @@
+[package]
+name = "foctet-endpoint"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Authenticated, direct-only Foctet endpoint connections"
+
+[features]
+default = []
+lan = ["dep:mdns-sd", "dep:simple-dns"]
+nearby = ["dep:foctet-ble", "dep:foctet-wifi", "dep:foctet-nan"]
+internet = [
+    "dep:tokio-tungstenite", "dep:tokio-rustls", "dep:webpki-roots", "dep:futures-util",
+    "dep:quion", "dep:rcgen", "dep:time", "dep:rustls", "foctet-p2p/udp-quion",
+]
+ice-quion = ["internet", "foctet-p2p/ice-quion"]
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+foctet-core.workspace = true
+foctet-ble = { path = "../foctet-ble", version = "0.10.1", optional = true, default-features = false }
+foctet-wifi = { path = "../foctet-wifi", version = "0.10.1", optional = true, default-features = false }
+foctet-nan = { path = "../foctet-nan", version = "0.10.1", optional = true, default-features = false }
+foctet-p2p = { path = "../foctet-p2p", version = "0.10.1", default-features = false }
+foctet-transport = { path = "../foctet-transport", version = "0.10.1", default-features = false, features = ["runtime-tokio"] }
+foctet-discovery = { path = "../foctet-discovery", version = "0.10.1" }
+netdev.workspace = true
+getrandom.workspace = true
+thiserror.workspace = true
+data-encoding = "2.9"
+tokio = { version = "1.54.1", features = ["rt", "macros", "io-util", "time", "net", "sync"] }
+tokio-util = { version = "0.7", features = ["rt"] }
+mdns-sd = { version = "0.22.1", default-features = false, features = ["async"], optional = true }
+tokio-tungstenite = { version = "0.28", default-features = false, features = ["handshake"], optional = true }
+tokio-rustls = { version = "0.26", default-features = false, features = ["ring"], optional = true }
+webpki-roots = { version = "1", optional = true }
+rustls = { version = "0.23.46", default-features = false, features = ["std", "ring"], optional = true }
+rcgen = { version = "0.14", optional = true }
+time = { version = "0.3", optional = true }
+quion = { workspace = true, features = ["runtime-tokio", "rustls-ring"], optional = true }
+futures-util = { version = "0.3", features = ["sink"], optional = true }
+
+[dev-dependencies]
+sha2.workspace = true
+
+[[example]]
+name = "lan"
+required-features = ["lan"]
+
+[target.'cfg(target_os = "android")'.dependencies]
+simple-dns = { version = "0.13.1", optional = true }
