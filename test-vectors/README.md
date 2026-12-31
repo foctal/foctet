@@ -90,3 +90,14 @@ codec tests and the Worker database integration test verify these records.
 Crate-local copies of the recovery/stream and signed TEXT vectors allow tests to
 run from standalone crate sources. `python3 scripts/check-test-fixtures.py` verifies
 that these copies match the canonical files here byte for byte.
+
+## Discovery
+
+[FD01 revision 1](discovery/v1.json) uses the injected clock 1800000000
+and public synthetic seeds. The mutation named `private_case.init_plaintext`
+addresses the nested expected value. [QUIC extensions](discovery/quic-v1.json)
+reuse its keys, profile, namespace, binding and nonces. Select exactly the
+carrier's bit for Init. Each case includes independently signed fixed-clock
+offers, a synthetic DER leaf from the larger key's side, E and F. The leaf
+has a separate key. The addresses are documentation-only. Never dial them.
+Check crate-local copies with `python3 scripts/check-test-fixtures.py`.
