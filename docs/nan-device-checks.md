@@ -5,32 +5,18 @@ Wi-Fi Aware hardware. Keep both apps foregrounded. Use the same source
 revision and the experimental service bytes
 `5f666f637465742d6e616e2e5f746370` on both devices.
 
-## Verification results
+## Hardware requirements and limitations
 
-The iOS host was built with Xcode 27.3 for iOS 26.0. The signed host
-passed entitlement and service checks. The Android build used SDK 37.0,
-NDK 30.0.16248370 and Gradle 9.9.4. The iOS 26.5 simulator and Android
-API 31 and 37 emulators reported unsupported hardware.
+Use physical devices for discovery, pairing and transfer checks. Simulators
+and emulators can report unsupported hardware. Verify both roles on the
+intended OS and chipset. Registration alone does not establish that two
+devices can discover each other or create a protected data path.
 
-### Physical checks on 2026-12-20
-
-The iPhone 16 (iOS 27.2.1) and iPad (10th generation, iPadOS 27.2.1)
-completed paired transfers in both roles. Each sweep verified 435 MiB per
-direction with pinned identities, byte counts, BLAKE3 and orderly close.
-The final build rejected an incorrect pin and recovered after cancellation.
-The remote endpoint sometimes detected cancellation only after its 30 s
-progress timeout.
-
-Of 24 attempts across builds, eight completed the workload, four rejected
-a wrong pin and three were cancelled intentionally. Nine were incomplete,
-including three discovery or path timeouts and two path losses during
-transfer. Operation without a shared access point remains unverified.
-
-The Pixel 8a completed 400 alternating discovery registrations and
-cancellations on Android 17. Neither direction of iPhone–Pixel discovery
-produced a match. On API 37.2 the Pixel reported no pairing support and
-rejected both manual and framework-managed PIN pairing before selection.
-Android-to-Android data paths remain untested.
+Paired Apple devices have transferred data in both roles, with intermittent
+discovery timeouts and path loss. A remote peer may detect cancellation only
+after its 30-second progress timeout. Operation without a shared access point
+and Android-to-Android transfers remain unverified. The mixed-platform probe
+cannot establish a protected data path.
 
 ## Apple mobile
 

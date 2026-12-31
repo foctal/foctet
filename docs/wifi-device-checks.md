@@ -10,7 +10,7 @@ cover protocol behavior independently of radio availability.
 | Host or listener | Station or browser | Observed behavior |
 | --- | --- | --- |
 | Android local-only hotspot | iOS | Bidirectional encrypted transfers succeeded with automatic band selection. Configured hotspots and autonomous groups need separate checks. |
-| Windows Wi-Fi Direct legacy group owner | Android or iOS | Bidirectional transfers succeeded with Windows advertising over BLE and an inbound firewall exception. Recheck after the interface enumeration change. |
+| Windows Wi-Fi Direct legacy group owner | Android or iOS | Bidirectional transfers succeeded with Windows advertising over BLE and an inbound firewall exception. Verify the selected interface on each host. |
 | Ubuntu access point | Android | A 5 GHz transfer succeeded with separately provisioned DHCP and scoped IPv6 TCP. IPv6 alone did not satisfy the station. |
 | Ubuntu access point | iOS | BLE setup timed out before association. |
 | macOS Apple peer listener | iOS | Transfers succeeded, but infrastructure Wi-Fi could have carried traffic. The reverse connection timed out. |

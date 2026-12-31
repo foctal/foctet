@@ -11,10 +11,10 @@ be treated as a direct path by the application.
 
 | Host | Implementation | Qualification |
 | --- | --- | --- |
-| iOS / iPadOS 26+ | Swift, DeviceDiscoveryUI, WiFiAware, Network.framework TCP | Signed iPhone 16 and iPad (10th generation) verified a paired path, pinned sessions and bulk transfer in both roles. See device checks for failures and scope. |
-| Android API 29+ | Java/JNI, per-peer network specifier and one-time link PSK | Pixel 8a completed 400 OS registrations and cancellations. Android-to-Android discovery and protected paths untested. |
-| Android API 37+ | Optional PASN PIN pairing and cached verification, then an explicit PSK-protected session data path | Pixel 8a reported no pairing support. Requires compatible chipset, bootstrap, cipher and scoped address support. |
-| Apple ↔ Android | Separate PIN pairing probe in both roles | No match in either direction. Pixel 8a on Android 17 (API 37.2) rejected manual and framework-managed pairing registration. Protected shared data path unresolved. |
+| iOS / iPadOS 26+ | Swift, DeviceDiscoveryUI, WiFiAware, Network.framework TCP | Paired transfers succeeded in both roles. Discovery and path stability vary. |
+| Android API 29+ | Java/JNI, per-peer network specifier and one-time link PSK | Registration and cancellation tested. Android-to-Android discovery and protected paths remain unverified. |
+| Android API 37+ | Optional PASN PIN pairing and cached verification, then an explicit PSK-protected session data path | Pairing requires compatible chipset, bootstrap, cipher and scoped address support. Check device capabilities at runtime. |
+| Apple ↔ Android | Separate PIN pairing probe in both roles | No verified discovery match or protected data path. |
 | macOS / Catalyst | Desktop diagnostics only | SDK 27.3 marks WiFiAware APIs unavailable. |
 | Windows / Ubuntu | Portable injected backend, conservative native diagnostics | Rust cross-checks only. No qualified public end-to-end integration. |
 | Browser | Facade builds without the native module | No NAN API. |
