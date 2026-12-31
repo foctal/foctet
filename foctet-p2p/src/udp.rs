@@ -130,8 +130,33 @@ pub async fn prepare(
     peer: PeerIdentity,
     allow: impl Fn(SocketAddr) -> bool,
 ) -> Result<DirectPath, Error> {
+    prepare_inner(socket, remote, exchange, local, peer, allow, false).await
+}
+
+/// Require exactly one signed destination before sending any UDP indication.
+pub async fn prepare_single(
+    socket: &UdpSocket,
+    remote: &[u8],
+    exchange: Exchange,
+    local: IdentityKeyPair,
+    peer: PeerIdentity,
+    allow: impl Fn(SocketAddr) -> bool,
+) -> Result<DirectPath, Error> {
+    prepare_inner(socket, remote, exchange, local, peer, allow, true).await
+}
+
+async fn prepare_inner(
+    socket: &UdpSocket,
+    remote: &[u8],
+    exchange: Exchange,
+    local: IdentityKeyPair,
+    peer: PeerIdentity,
+    allow: impl Fn(SocketAddr) -> bool,
+    single: bool,
+) -> Result<DirectPath, Error> {
     let offer = verified_offer(remote, peer, local.public_key())?;
-    if offer.exchange != exchange
+    if (single && offer.addresses.len() != 1)
+        || offer.exchange != exchange
         || offer.transport != Transport::Quic
         || local.public_key() == peer.public_key
     {

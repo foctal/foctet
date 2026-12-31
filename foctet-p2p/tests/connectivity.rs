@@ -442,3 +442,38 @@ async fn dns_sd_separates_signed_udp_and_tcp_listeners() {
         assert_eq!(found.addresses(), &[addr]);
     }
 }
+
+#[cfg(any(feature = "ice", feature = "ice-quion"))]
+#[tokio::test]
+async fn ice_disclosure_includes_related_addresses_before_signing() {
+    use std::cell::Cell;
+    let socket = tokio::net::UdpSocket::bind("127.0.0.1:0").await.unwrap();
+    let base = socket.local_addr().unwrap();
+    let mapped = "192.0.2.1:55000".parse().unwrap();
+    let a = IdentityKeyPair::try_generate().unwrap();
+    let b = IdentityKeyPair::try_generate().unwrap();
+    let mut gathering = ice::Gathering::new(
+        vec![socket],
+        &[],
+        Exchange::new([7; 16]).unwrap(),
+        a,
+        b.endpoint_id().into(),
+    )
+    .await
+    .unwrap();
+    gathering.add_mapped(base, mapped).unwrap();
+    assert!(gathering.offer_with_policy(|a| a != base).is_err());
+    assert!(gathering.offer_with_policy(|a| a != mapped).is_err());
+    let seen_base = Cell::new(false);
+    // Allow the host once and deny its second occurrence as a related address.
+    assert!(
+        gathering
+            .offer_with_policy(|a| a != base || !seen_base.replace(true))
+            .is_err()
+    );
+    assert!(
+        gathering
+            .offer_with_policy(|a| a == base || a == mapped)
+            .is_ok()
+    );
+}

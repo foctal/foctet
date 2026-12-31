@@ -188,6 +188,21 @@ pub fn candidates(
     Ok(offer.addresses)
 }
 
+/// Check the complete audience, author and exchange before using the signed
+/// expiry as an admission deadline. Carrier-specific validation still applies.
+pub fn offer_expiry(
+    bytes: &[u8],
+    exchange: Exchange,
+    peer: PeerIdentity,
+    audience: [u8; 32],
+) -> Result<u64, Error> {
+    let offer = verified_offer(bytes, peer, audience)?;
+    if offer.exchange != exchange {
+        return Err(Error::Offer);
+    }
+    Ok(offer.expires)
+}
+
 /// Verifies an offer at a signaling service before accepting it for rendezvous.
 pub fn verify_advertisement(
     bytes: &[u8],
@@ -213,6 +228,15 @@ pub fn match_offers(
 }
 
 fn verified_offer(bytes: &[u8], peer: PeerIdentity, audience: [u8; 32]) -> Result<Offer, Error> {
+    verified_offer_at(bytes, peer, audience, now()?)
+}
+
+fn verified_offer_at(
+    bytes: &[u8],
+    peer: PeerIdentity,
+    audience: [u8; 32],
+    time: u64,
+) -> Result<Offer, Error> {
     if !(65..=MAX_OFFER).contains(&bytes.len()) {
         return Err(Error::Offer);
     }
@@ -224,8 +248,10 @@ fn verified_offer(bytes: &[u8], peer: PeerIdentity, audience: [u8; 32]) -> Resul
         peer,
     )?;
     let offer: Offer = serde_json::from_slice(body).map_err(|_| Error::Offer)?;
-    let time = now()?;
-    if offer.audience != audience || offer.expires <= time || offer.expires > time + 120 {
+    if offer.audience != audience
+        || offer.expires <= time
+        || offer.expires > time.saturating_add(120)
+    {
         return Err(Error::Offer);
     }
     if (offer.transport == Transport::Ice) != offer.ice.is_some() {
@@ -422,4 +448,54 @@ pub fn signaling_auth(
 ) -> Result<ProductionSessionAuth, CoreError> {
     Ok(ProductionSessionAuth::pinned_identity(local, peer)
         .with_channel_binding(ChannelBinding::new(b"foctet p2p signaling v1")?))
+}
+
+#[test]
+fn fd01_fixed_clock_offer() {
+    let fixture: serde_json::Value =
+        serde_json::from_str(include_str!("../tests/fixtures/discovery/v1.json")).unwrap();
+    let decode = |s: &str| {
+        s.as_bytes()
+            .chunks_exact(2)
+            .map(|p| u8::from_str_radix(std::str::from_utf8(p).unwrap(), 16).unwrap())
+            .collect::<Vec<_>>()
+    };
+    let tcp = &fixture["tcp_case"];
+    let raw = decode(tcp["expected"]["signed_offer"].as_str().unwrap());
+    let key = |name: &str| {
+        PeerIdentity::new(
+            decode(fixture["public_keys"][name].as_str().unwrap())
+                .try_into()
+                .unwrap(),
+        )
+    };
+    let verify = |time| verified_offer_at(&raw, key("B"), key("A").public_key, time);
+    let offer = verify(fixture["input"]["unix_seconds"].as_u64().unwrap()).unwrap();
+    assert_eq!(offer.addresses[0].to_string(), tcp["address"]);
+    assert_eq!(
+        offer.exchange.id.as_slice(),
+        decode(fixture["expected"]["exchange_id"].as_str().unwrap())
+    );
+    assert!(verify(offer.expires).is_err());
+    assert!(verify(offer.expires - 121).is_err());
+    let cases: serde_json::Value =
+        serde_json::from_str(include_str!("../tests/fixtures/discovery/quic-v1.json")).unwrap();
+    for (name, kind) in [("Ice", Transport::Ice), ("Quic", Transport::Quic)] {
+        for (author, audience) in [("A", "B"), ("B", "A")] {
+            let case = &cases[name];
+            let mut raw = decode(case[format!("signed_{author}")].as_str().unwrap());
+            let verify = |bytes: &[u8], time: u64| {
+                verified_offer_at(bytes, key(author), key(audience).public_key, time)
+            };
+            let signed = verify(&raw, offer.expires - 120).unwrap();
+            assert!(signed.transport == kind);
+            assert_eq!(
+                signed.exchange.id.as_slice(),
+                decode(case["exchange"].as_str().unwrap())
+            );
+            assert!(verify(&raw, offer.expires).is_err());
+            raw[0] ^= 1;
+            assert!(verify(&raw, offer.expires - 120).is_err());
+        }
+    }
 }

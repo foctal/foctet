@@ -192,6 +192,23 @@ impl Gathering {
     }
     /// Produces a bounded, audience-bound offer with standard SDP candidate attributes.
     pub fn offer(&self) -> Result<Vec<u8>, Error> {
+        self.offer_with_policy(|_| true)
+    }
+
+    /// Enforce outbound disclosure separately from ICE destination policy.
+    /// Reject the whole generation if any host, reflexive or related address
+    /// would be disclosed. Never modify a signed SDP candidate.
+    pub fn offer_with_policy(
+        &self,
+        disclose: impl Fn(SocketAddr) -> bool,
+    ) -> Result<Vec<u8>, Error> {
+        if self
+            .candidates
+            .iter()
+            .any(|c| !disclose(c.address) || c.related_address.is_some_and(|a| !disclose(a)))
+        {
+            return Err(Error::Configuration);
+        }
         sign_offer(
             Offer {
                 transport: Transport::Ice,

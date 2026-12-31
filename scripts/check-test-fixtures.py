@@ -4,6 +4,10 @@ from pathlib import Path
 
 root = Path(__file__).resolve().parent.parent
 for crate, filename in (
+    ("foctet-discovery", "discovery/v1.json"),
+    ("foctet-discovery", "discovery/quic-v1.json"),
+    ("foctet-p2p", "discovery/quic-v1.json"),
+    ("foctet-p2p", "discovery/v1.json"),
     ("foctet", "archive-v0.json"),
     ("foctet", "frame-v0.json"),
     ("foctet", "handshake-v0.json"),
