@@ -66,6 +66,8 @@ pub mod control;
 pub mod crypto;
 /// Datagram-oriented endpoint (one frame per datagram) for UDP/QUIC/WebTransport.
 pub mod datagram;
+mod endpoint_id;
+pub use endpoint_id::{EndpointId, InvalidEndpointId};
 /// Frame wire format, parser/encoder, and framed transport adapters.
 pub mod frame;
 /// Runtime adapters and blocking I/O wrappers.
