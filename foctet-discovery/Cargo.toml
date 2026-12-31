@@ -1,0 +1,21 @@
+[package]
+name = "foctet-discovery"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Portable FD01 discovery records and verification for Foctet"
+
+[dependencies]
+foctet-core = { path = "../foctet-core", version = "0.10.1", default-features = false }
+data-encoding = "2.9"
+sha2.workspace = true
+hmac = "0.13"
+zeroize.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+proptest = "1.6"
