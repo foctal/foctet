@@ -387,11 +387,12 @@ checksum = "1c66915cc5391097de7a2b0b972e8505aa33c0df401fd3a6811dbdb32881ba48"
 
 [[package]]
 name = "foctet-core"
-version = "0.10.1"
+version = "0.11.0"
 dependencies = [
  "bytes",
  "chacha20poly1305",
  "curve25519-dalek",
+ "data-encoding",
  "ed25519-dalek",
  "futures-core",
  "futures-io",
@@ -410,7 +411,7 @@ dependencies = [
 
 [[package]]
 name = "foctet-http"
-version = "0.10.1"
+version = "0.11.0"
 dependencies = [
  "foctet-core",
  "futures-util",
@@ -422,7 +423,7 @@ dependencies = [
 
 [[package]]
 name = "foctet-storage-wire"
-version = "0.10.1"
+version = "0.11.0"
 dependencies = [
  "base64 0.22.1",
  "foctet-core",
@@ -435,7 +436,7 @@ dependencies = [
 
 [[package]]
 name = "foctet-transport"
-version = "0.10.1"
+version = "0.11.0"
 dependencies = [
  "foctet-core",
  "futures-util",

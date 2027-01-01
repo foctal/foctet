@@ -171,6 +171,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "data-encoding"
+version = "2.12.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "759826d540d3707afbe81a6bf65c19d99a57c83859d0b79679db04f0513c2a92"
+
+[[package]]
 name = "digest"
 version = "0.11.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -225,11 +231,12 @@ checksum = "64cd1e32ddd350061ae6edb1b082d7c54915b5c672c389143b9a63403a109f24"
 
 [[package]]
 name = "foctet-core"
-version = "0.10.1"
+version = "0.11.0"
 dependencies = [
  "bytes",
  "chacha20poly1305",
  "curve25519-dalek",
+ "data-encoding",
  "ed25519-dalek",
  "futures-core",
  "futures-io",
@@ -248,7 +255,7 @@ dependencies = [
 
 [[package]]
 name = "foctet-http"
-version = "0.10.1"
+version = "0.11.0"
 dependencies = [
  "foctet-core",
  "futures-util",
