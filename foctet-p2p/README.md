@@ -115,8 +115,9 @@ obtain these values from its transport and enforce the connection deadline.
 Enable `ice` for full-mode, non-trickle ICE with one UDP component. Bind
 concrete IPv4 or routable IPv6 interface sockets. IPv6 link-local scope
 indices are specific to the local host and are excluded from signed ICE offers. Pass them to `ice::Gathering::new`
-in preference order with up to four authorized STUN server addresses. The
-generation owns these sockets through gathering, nomination and QUIC. Send
+in preference order with up to four authorized STUN server addresses. Each
+socket shares an eight-second gathering budget across servers of its address
+family. The generation owns these sockets through gathering, nomination and QUIC. Send
 `offer()` through `rendezvous` or a confidential authenticated channel.
 Each endpoint calls `connect` concurrently, supplying the peer's offer, its
 QUIC TLS configuration and an allowed destination predicate. The lower public

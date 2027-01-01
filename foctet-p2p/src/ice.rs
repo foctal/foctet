@@ -91,14 +91,23 @@ impl Gathering {
                 return Err(Error::Offer);
             }
             gathered.add(address, address, CandidateType::Host, None)?;
-            let servers = stun_servers.to_vec();
+            let servers: Vec<_> = stun_servers
+                .iter()
+                .copied()
+                .filter(|a| a.is_ipv4() == address.is_ipv4())
+                .collect();
             jobs.spawn(async move {
                 let mut mapped = Vec::new();
-                for server in servers
-                    .into_iter()
-                    .filter(|a| a.is_ipv4() == address.is_ipv4())
-                {
-                    if let Ok(addr) = udp::discover(&socket, server).await {
+                // Reserve time for the rest of a ten-second FD01 flight. Each
+                // socket has a single STUN reader, even with multiple servers.
+                let deadline = tokio::time::Instant::now() + Duration::from_secs(8);
+                for (i, &server) in servers.iter().enumerate() {
+                    let remaining = deadline.saturating_duration_since(tokio::time::Instant::now());
+                    if remaining.is_zero() {
+                        break;
+                    }
+                    let budget = remaining / (servers.len() - i) as u32;
+                    if let Ok(Ok(addr)) = timeout(budget, udp::discover(&socket, server)).await {
                         mapped.push((server, addr));
                     }
                 }

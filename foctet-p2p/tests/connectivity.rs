@@ -445,6 +445,55 @@ async fn dns_sd_separates_signed_udp_and_tcp_listeners() {
 
 #[cfg(any(feature = "ice", feature = "ice-quion"))]
 #[tokio::test]
+async fn ice_reaches_last_stun_server_within_one_fd01_flight() {
+    use std::time::Duration;
+    use stun_types::{
+        attribute::XorMappedAddress,
+        message::{Message, MessageWriteVec},
+        prelude::*,
+    };
+    use tokio::net::UdpSocket;
+
+    let client = UdpSocket::bind("127.0.0.1:0").await.unwrap();
+    let mut servers = Vec::new();
+    let mut addresses = Vec::new();
+    for _ in 0..4 {
+        let server = UdpSocket::bind("127.0.0.1:0").await.unwrap();
+        addresses.push(server.local_addr().unwrap());
+        servers.push(server);
+    }
+    let mapped = "192.0.2.1:55000".parse().unwrap();
+    let reply = async {
+        let mut buf = [0; 256];
+        let (size, peer) = servers[3].recv_from(&mut buf).await.unwrap();
+        let req = Message::from_bytes(&buf[..size]).unwrap();
+        let mut msg = Message::builder_success(&req, MessageWriteVec::new());
+        msg.add_attribute(&XorMappedAddress::new(mapped, req.transaction_id()))
+            .unwrap();
+        servers[3].send_to(&msg.finish(), peer).await.unwrap();
+    };
+    let gather = ice::Gathering::new(
+        vec![client],
+        &addresses,
+        Exchange::new([8; 16]).unwrap(),
+        IdentityKeyPair::try_generate().unwrap(),
+        IdentityKeyPair::try_generate()
+            .unwrap()
+            .endpoint_id()
+            .into(),
+    );
+    let (gathered, ()) = tokio::time::timeout(Duration::from_secs(10), async {
+        tokio::join!(gather, reply)
+    })
+    .await
+    .unwrap();
+    let gathered = gathered.unwrap();
+    assert!(gathered.offer().is_ok());
+    assert!(gathered.offer_with_policy(|addr| addr != mapped).is_err());
+}
+
+#[cfg(any(feature = "ice", feature = "ice-quion"))]
+#[tokio::test]
 async fn ice_disclosure_includes_related_addresses_before_signing() {
     use std::cell::Cell;
     let socket = tokio::net::UdpSocket::bind("127.0.0.1:0").await.unwrap();
