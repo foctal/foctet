@@ -455,8 +455,10 @@ fn fd01_fixed_clock_offer() {
     let fixture: serde_json::Value =
         serde_json::from_str(include_str!("../tests/fixtures/discovery/v1.json")).unwrap();
     let decode = |s: &str| {
-        s.as_bytes()
-            .chunks_exact(2)
+        let (pairs, tail) = s.as_bytes().as_chunks::<2>();
+        assert!(tail.is_empty());
+        pairs
+            .iter()
             .map(|p| u8::from_str_radix(std::str::from_utf8(p).unwrap(), 16).unwrap())
             .collect::<Vec<_>>()
     };
