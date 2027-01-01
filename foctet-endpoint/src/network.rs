@@ -13,7 +13,7 @@ impl Link {
     }
     // Ask the kernel for its current preferred route without sending a datagram.
     // A prefix match alone cannot detect a competing, more specific VPN route.
-    pub async fn check_route(self, dest: SocketAddr) -> Result<()> {
+    pub async fn route_source(dest: SocketAddr) -> Result<IpAddr> {
         let any = if dest.is_ipv4() {
             "0.0.0.0:0"
         } else {
@@ -21,7 +21,10 @@ impl Link {
         };
         let probe = tokio::net::UdpSocket::bind(any).await?;
         probe.connect(dest).await.map_err(|_| Error::NoLocalPath)?;
-        if probe.local_addr()?.ip() != self.ip() {
+        Ok(probe.local_addr()?.ip())
+    }
+    pub async fn check_route(self, dest: SocketAddr) -> Result<()> {
+        if Self::route_source(dest).await? != self.ip() {
             return Err(Error::NetworkChanged);
         }
         Ok(())

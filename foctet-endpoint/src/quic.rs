@@ -123,6 +123,37 @@ pub struct Pending {
     socket: Socket,
     server: Option<quion::ServerConfig>,
 }
+
+// Keep the punched port and the original single-server retry budget. Do not
+// race independent readers on the same socket or fall back to a host candidate
+// after a configured STUN service fails.
+async fn punch_address(socket: &UdpSocket, servers: &[SocketAddr]) -> Result<SocketAddr> {
+    let local = socket.local_addr()?;
+    let matching = servers.iter().filter(|s| s.is_ipv4() == local.is_ipv4());
+    let count = matching.clone().count();
+    if count == 0 {
+        return Ok(local);
+    }
+    let deadline = Instant::now() + Duration::from_millis(3500);
+    for (i, &server) in matching.enumerate() {
+        let remaining = deadline.saturating_duration_since(Instant::now());
+        if remaining.is_zero() {
+            break;
+        }
+        match timeout(
+            remaining / (count - i) as u32,
+            udp::discover(socket, server),
+        )
+        .await
+        {
+            Ok(Ok(addr)) => return Ok(addr),
+            Err(_) | Ok(Err(foctet_p2p::Error::Timeout | foctet_p2p::Error::Io(_))) => continue,
+            Ok(Err(_)) => return Err(Error::Protocol),
+        }
+    }
+    Err(Error::DirectUnavailable)
+}
+
 pub async fn prepare(
     t: &Trial,
     ex: Exchange,
@@ -135,13 +166,7 @@ pub async fn prepare(
     let servers = profile.stun();
     let (socket, offer, alpn) = match carrier {
         Carrier::Punch => {
-            let addr = if let Some(server) = servers.iter().find(|a| a.is_ipv4() == ip.is_ipv4()) {
-                udp::discover(&socket, *server)
-                    .await
-                    .map_err(|_| Error::DirectUnavailable)?
-            } else {
-                socket.local_addr()?
-            };
+            let addr = punch_address(&socket, servers).await?;
             if !(network::public(addr.ip()) || cfg!(test) && addr.ip().is_loopback())
                 || addr.is_ipv4() != ip.is_ipv4()
                 || addr.port() < 1024
@@ -301,4 +326,69 @@ fn require_exact_leaf_and_dns_name() {
     assert!(validate(&CertificateDer::from(second), NAME, UnixTime::now()).is_err());
     assert!(validate(&leaf, "other.foctet.invalid", UnixTime::now()).is_err());
     assert!(validate(&leaf, NAME, UnixTime::since_unix_epoch(seconds(1))).is_err());
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use stun_types::{
+        attribute::XorMappedAddress,
+        message::{Message, MessageWriteVec},
+        prelude::*,
+    };
+
+    #[tokio::test]
+    async fn punch_address_does_not_retry_a_rejected_mapping() -> Result<()> {
+        let client = UdpSocket::bind("127.0.0.1:0").await?;
+        let first = UdpSocket::bind("127.0.0.1:0").await?;
+        let backup = UdpSocket::bind("127.0.0.1:0").await?;
+        let servers = [first.local_addr()?, backup.local_addr()?];
+        let serve = async {
+            let mut buf = [0; 256];
+            let (n, peer) = first.recv_from(&mut buf).await?;
+            let request = Message::from_bytes(&buf[..n]).unwrap();
+            // A success response without a mapped address is a protocol error.
+            let reply = Message::builder_success(&request, MessageWriteVec::new());
+            first.send_to(&reply.finish(), peer).await?;
+            Ok::<_, Error>(())
+        };
+        let (result, served) = timeout(seconds(2), async {
+            tokio::join!(punch_address(&client, &servers), serve)
+        })
+        .await?;
+        served?;
+        assert_eq!(result, Err(Error::Protocol));
+        assert_eq!(
+            backup.try_recv_from(&mut [0; 256]).unwrap_err().kind(),
+            std::io::ErrorKind::WouldBlock
+        );
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn punch_address_falls_back_on_same_socket() -> Result<()> {
+        let client = UdpSocket::bind("127.0.0.1:0").await?;
+        let silent = UdpSocket::bind("127.0.0.1:0").await?;
+        let backup = UdpSocket::bind("127.0.0.1:0").await?;
+        let servers = [silent.local_addr()?, backup.local_addr()?];
+        let serve = async {
+            let mut buf = [0; 256];
+            let (_, first) = silent.recv_from(&mut buf).await?;
+            let (n, second) = backup.recv_from(&mut buf).await?;
+            assert_eq!(first, second);
+            let request = Message::from_bytes(&buf[..n]).unwrap();
+            let mut reply = Message::builder_success(&request, MessageWriteVec::new());
+            reply
+                .add_attribute(&XorMappedAddress::new(second, request.transaction_id()))
+                .unwrap();
+            backup.send_to(&reply.finish(), second).await?;
+            Ok::<_, Error>(())
+        };
+        let (mapped, ()) = timeout(seconds(4), async {
+            tokio::try_join!(punch_address(&client, &servers), serve)
+        })
+        .await??;
+        assert_eq!(mapped, client.local_addr()?);
+        Ok(())
+    }
 }

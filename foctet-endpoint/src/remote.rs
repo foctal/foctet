@@ -2,7 +2,7 @@
 use super::*;
 use crate::{
     attempt::{Control, Trial, negotiate},
-    network::{Route, Snapshot, public},
+    network::{Link, Route, Snapshot, public},
 };
 use data_encoding::HEXLOWER;
 use foctet_discovery::{MAX_RECORD, PATH, Role, SUBPROTOCOL};
@@ -198,6 +198,51 @@ impl Socket {
     }
 }
 
+// Only TCP reachability can advance to another DNS answer. The chosen stream
+// leaves this loop before any TLS handshake, WSS upgrade or FD01 login.
+async fn connect_service(
+    addresses: &[SocketAddr],
+    links: &[Link],
+    current: &[Link],
+) -> Result<(TcpStream, SocketAddr, Link)> {
+    let deadline = Instant::now() + seconds(3);
+    let mut last = Error::DirectUnavailable;
+    for (i, &dest) in addresses.iter().enumerate() {
+        if !links
+            .iter()
+            .any(|link| link.ip().is_ipv4() == dest.is_ipv4())
+        {
+            continue;
+        }
+        let source = match Link::route_source(dest).await {
+            Ok(ip) => ip,
+            Err(Error::NoLocalPath) => continue,
+            Err(e) => return Err(e),
+        };
+        let Some(&link) = links.iter().find(|link| link.ip() == source) else {
+            last = Error::NetworkChanged;
+            continue;
+        };
+        if !current.contains(&link) {
+            return Err(Error::NetworkChanged);
+        }
+        // Share the original connect budget among the remaining answers.
+        let remaining = deadline.saturating_duration_since(Instant::now());
+        if remaining.is_zero() {
+            return Err(Error::Timeout);
+        }
+        match timeout(remaining / (addresses.len() - i) as u32, link.dial(dest)).await {
+            Ok(Ok(stream)) => return Ok((stream, dest, link)),
+            Ok(Err(Error::DirectUnavailable | Error::NoLocalPath)) => {
+                last = Error::DirectUnavailable
+            }
+            Err(_) | Ok(Err(Error::Timeout)) => last = Error::Timeout,
+            Ok(Err(e)) => return Err(e),
+        }
+    }
+    Err(last)
+}
+
 async fn open(
     state: &State,
     epoch: &Epoch,
@@ -233,15 +278,11 @@ async fn open(
     if !addresses.iter().all(allowed) || !profile.stun().iter().all(allowed) {
         return Err(Error::PolicyDenied);
     }
-    let (dest, link) = addresses
-        .iter()
-        .find_map(|a| {
-            snap.links
-                .iter()
-                .find(|l| l.ip().is_ipv4() == a.is_ipv4())
-                .map(|l| (*a, *l))
-        })
-        .ok_or(Error::DirectUnavailable)?;
+    if epoch.stop.is_cancelled() {
+        return Err(Error::Cancelled);
+    }
+    let current = state.snapshot(epoch).await?;
+    let (stream, dest, link) = connect_service(&addresses, &snap.links, &current.links).await?;
     let services = addresses
         .iter()
         .chain(profile.stun())
@@ -255,13 +296,6 @@ async fn open(
         services,
         remote: true,
     };
-    if epoch.stop.is_cancelled() {
-        return Err(Error::Cancelled);
-    }
-    if !state.snapshot(epoch).await?.links.contains(&link) {
-        return Err(Error::NetworkChanged);
-    }
-    let stream = link.dial(dest).await?;
     let roots = rustls::RootCertStore::from_iter(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
     #[cfg(test)]
     let roots = {
@@ -559,4 +593,56 @@ pub async fn register(
         });
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::network::Link;
+
+    fn links() -> [Link; 2] {
+        ["192.0.2.1/24", "127.0.0.1/8"].map(|net| Link {
+            index: 1,
+            net: net.parse().unwrap(),
+            multicast: false,
+        })
+    }
+
+    #[tokio::test]
+    async fn service_uses_os_route_even_when_it_is_not_first() -> Result<()> {
+        let server = TcpListener::bind("127.0.0.1:0").await?;
+        let dest = server.local_addr()?;
+        let links = links();
+        let (stream, chosen, link) = connect_service(&[dest], &links, &links).await?;
+        assert!(link == links[1]);
+        assert_eq!(chosen, dest);
+        assert_eq!(stream.local_addr()?.ip(), link.ip());
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn service_tries_next_address_after_refusal() -> Result<()> {
+        let unavailable = tokio::net::TcpSocket::new_v4()?;
+        unavailable.bind("127.0.0.1:0".parse().unwrap())?;
+        let server = TcpListener::bind("127.0.0.1:0").await?;
+        let addresses = [unavailable.local_addr()?, server.local_addr()?];
+        let allowed = &links()[1..];
+        let (_, chosen, _) = connect_service(&addresses, allowed, allowed).await?;
+        assert_eq!(chosen, addresses[1]);
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn service_never_uses_unapproved_or_removed_link() -> Result<()> {
+        let server = TcpListener::bind("127.0.0.1:0").await?;
+        let dest = server.local_addr()?;
+        let links = links();
+        for (before, after) in [(&links[..1], &links[..]), (&links[..], &links[..1])] {
+            assert!(matches!(
+                connect_service(&[dest], before, after).await,
+                Err(Error::NetworkChanged)
+            ));
+        }
+        Ok(())
+    }
 }

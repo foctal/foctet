@@ -179,6 +179,15 @@ narrow an individual dial. To stop all remote work, await
   profile version and keep service pins separate from peer keys. The client
   requires a public WSS service and accepts up to four approved STUN socket
   addresses. A fixed service address still requires TLS name verification.
+- For each DNS answer the endpoint uses the kernel's preferred source address
+  only if that interface is eligible. An explicit `source` remains binding.
+  Up to eight answers share a three-second TCP connection budget. The client
+  can try another address before TLS begins. Authentication failures, policy
+  denials and protocol errors end the attempt.
+- UDP punching tries approved STUN servers of the selected address family
+  in order, sharing one socket and a 3.5-second discovery budget. A timeout
+  or socket failure allows the next server. A rejected mapping ends the
+  attempt. Keep the servers in preference order.
 - ICE requires explicit permission to share private host or related addresses
   with a peer. Its dependencies include TURN protocol support. Omit
   `ice-quion` if your build must exclude those dependencies.
