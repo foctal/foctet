@@ -9,7 +9,7 @@ repository.workspace = true
 description = "Portable FD01 discovery records and verification for Foctet"
 
 [dependencies]
-foctet-core = { path = "../foctet-core", version = "0.10.1", default-features = false }
+foctet-core = { path = "../foctet-core", version = "0.11.0", default-features = false }
 data-encoding = "2.9"
 sha2.workspace = true
 hmac = "0.13"

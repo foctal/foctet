@@ -2,11 +2,27 @@
 
 ## Unreleased
 
+## [0.11.0]
+
+Upgrade Foctet crates used together from 0.10 to 0.11. Existing Draft v0
+sessions and signed P2P offers keep their wire format. Discovery is experimental
+and requires matching FD01 support at both endpoints and any discovery service.
+The default feature set is unchanged.
+
+### Endpoint and discovery
+
 - Add canonical Ed25519 endpoint IDs and fallible conversions from legacy pins.
 - Add portable FD01 records, admission checks and deterministic fixtures in
   `foctet-discovery`. The new discovery profile leaves Draft v0 unchanged.
 - Add opt-in direct connections by ID with LAN discovery, explicit operator
   profiles, private contacts and guest confirmation in `foctet-endpoint`.
+- Use `endpoint-lan` for local discovery and `endpoint-internet` with an
+  authenticated operator profile for Internet connections. Authenticate peer IDs
+  independently and keep the receive lease alive through approval.
+- Select an eligible source interface using the OS route for each Discovery
+  address. Try further DNS answers on TCP reachability failures before TLS.
+- Share the STUN time budget across approved servers on the same UDP socket.
+  ICE gathering leaves time for the rest of the FD01 negotiation.
 - Add P2P offer expiry inspection, single-address UDP preparation and
   pre-signing ICE disclosure checks. Existing signed offers stay compatible.
 

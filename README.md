@@ -24,7 +24,14 @@ Both peers need an independently verified public key and the same 16-byte
 namespace. The receiver explicitly authorizes the requester and holds a
 receive lease. No account or hosted service is required.
 
+```toml
+[dependencies]
+foctet = { version = "0.11.0", features = ["endpoint-lan"] }
+```
+
 ```rust
+use foctet::{ConnectionPolicy, Discovery, Endpoint};
+
 let endpoint = Endpoint::builder()
     .identity(identity)
     .namespace(namespace)
@@ -71,8 +78,8 @@ Add these dependencies to `Cargo.toml` to use Foctet with Tokio.
 
 ```toml
 [dependencies]
-foctet-core = "0.10.1"
-foctet-transport = { version = "0.10.1", features = ["runtime-tokio"] }
+foctet-core = "0.11.0"
+foctet-transport = { version = "0.11.0", features = ["runtime-tokio"] }
 tokio = "1"
 ```
 
