@@ -56,7 +56,9 @@ jobs:
         run: |
           cargo check -p foctet --no-default-features --locked
           cargo test -p foctet-ble -p foctet-nan -p foctet-wifi --no-default-features --locked
-          for feature in endpoint endpoint-lan endpoint-internet endpoint-ice-quion ble nan wifi wifi-ble p2p-lan p2p-lan-auto p2p-ice p2p-ice-quion p2p-port-mapping relay-client transport-auto transport-muxtls transport-websock transport-websock-mux transport-quinn transport-quion transport-webtrans transport-webtrans-quion; do
+          for feature in discovery endpoint endpoint-lan endpoint-nearby endpoint-internet endpoint-ice-quion endpoint-full \
+                         ble nan wifi wifi-ble p2p-lan p2p-lan-auto p2p-ice p2p-ice-quion p2p-port-mapping relay-client \
+                         transport-auto transport-muxtls transport-websock transport-websock-mux transport-quinn transport-quion transport-webtrans transport-webtrans-quion; do
             cargo check -p foctet --no-default-features --features "$feature" --locked
           done
       - name: Check ecosystem feature isolation
@@ -79,6 +81,8 @@ jobs:
           rustup target add wasm32-unknown-unknown
           cargo check -p foctet --no-default-features --target wasm32-unknown-unknown --locked
           cargo check -p foctet-discovery --no-default-features --target wasm32-unknown-unknown --locked
+          cargo check -p foctet --no-default-features --features discovery --target wasm32-unknown-unknown --locked
+          cargo check --manifest-path foctet-http/examples/workers-echo/Cargo.toml --target wasm32-unknown-unknown --locked
           cargo check -p foctet --features ble,nan,wifi-ble --target wasm32-unknown-unknown --locked
           cargo tree -p foctet --features ble,nan,wifi-ble --target wasm32-unknown-unknown --locked -e normal > "$RUNNER_TEMP/wasm"
           if grep -qE 'foctet-(ble|nan|wifi) ' "$RUNNER_TEMP/wasm"; then exit 1; fi

@@ -57,12 +57,17 @@ def main():
     if forbidden:
         raise SystemExit(f"Unexpected portable dependencies: {sorted(forbidden)}")
 
-    for feature in ("endpoint", "endpoint-lan", "endpoint-internet", "endpoint-ice-quion"):
+    for feature in (
+        "discovery", "endpoint", "endpoint-lan", "endpoint-nearby",
+        "endpoint-internet", "endpoint-ice-quion", "endpoint-full",
+    ):
         graph = dependencies("foctet", "--no-default-features", "--features", feature)
         forbidden = {"foctet-relay", "foctet-sync", "igd-next", "crab_nat", "quinn", "worker"}
-        if feature != "endpoint-ice-quion":
+        if feature == "discovery":
+            forbidden.update({"foctet-endpoint", "netdev", "foctet-p2p", "foctet-transport"})
+        if feature not in ("endpoint-ice-quion", "endpoint-full"):
             forbidden.update({"rice-proto", "turn-client-proto"})
-        if feature in ("endpoint", "endpoint-lan"):
+        if feature in ("discovery", "endpoint", "endpoint-lan", "endpoint-nearby"):
             forbidden.update({"tokio-tungstenite", "quion", "stun-types"})
         else:
             require_quion(graph)
